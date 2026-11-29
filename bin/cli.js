@@ -190,7 +190,12 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
         }
         return result;
       }
-      case 'doctor': return installation.doctor(root);
+      case 'doctor': {
+        const onProgress = !values.json && process.stderr.isTTY
+          ? message => fs.writeSync(process.stderr.fd, 'SDD doctor: ' + message + '\n')
+          : undefined;
+        return installation.doctor(root, { onProgress });
+      }
       case 'privacy': return require('../lib/privacy').scan(root, { staged: values.staged });
       case 'update': return installation.install(root, { update: true, dryRun: values['dry-run'], replaceManaged: values['replace-managed'] });
       case 'migrate': return installation.migrate(root, first, { dryRun: values['dry-run'], readable: values.readable });

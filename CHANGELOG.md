@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0 — 2026-11-29
+
+- `sdd doctor` shows progress messages on stderr when run interactively (never with `--json` or redirected output, so reports stay byte-identical), reports a Git hang as an error after 15 s instead of blocking, and reads each spec manifest once per run, which removes repeated parsing on projects with many active/archived specs. `sdd privacy` keeps no time limit.
+- Readable specs: a field value (Verify, Evidence, Notes, Covers…) may continue on indented lines below it; the lines are joined with a space and no longer leak into the task title or requirement description.
+- Upgrade note: a spec approved before 3.1.0 whose SPEC.md/TASK.md has an indented continuation line after a field was previously read as part of the title, so its approved digest changes. `sdd check ID --phase implement` then reports a stale approval once; review the scope and record it again (`sdd approve ID --by NAME`, or `sdd revise` when work already started). Specs without such lines are unaffected.
+
 ## 3.0.3 — 2026-11-23
 
 - Setup guide: create project skills whenever the stack and documented decisions give concrete, useful guidance (commands, paths, conventions, checks), even before code exists, grounded in observed facts or documented decisions; no invented decisions, no minimum number of skills, and still no generic skills. Guidance only; it reaches new installations, and existing projects only while they still have agents/SETUP.md (the guide is normally removed after setup and `sdd update` does not recreate it).

@@ -9,7 +9,7 @@ const { spawnSync } = require('node:child_process');
 const YAML = require('yaml');
 const io = require('../lib/io');
 const md = require('../lib/markdown');
-const { fixture, cli } = require('../test-support/project');
+const { fixture, cli, CLI } = require('../test-support/project');
 
 test('CLI exposes strict arguments, JSON diagnostics and nonzero check failure', t => {
   const { root, spec } = fixture(t);
@@ -24,6 +24,29 @@ test('CLI exposes strict arguments, JSON diagnostics and nonzero check failure',
     assert.equal(result.status, 1);
     assert.ok(JSON.parse(result.stdout).error);
   }
+});
+
+test('doctor shows progress in interactive use and keeps its JSON report and redirected output stable', t => {
+  const { root } = fixture(t);
+  const script = `
+    Object.defineProperty(process.stderr, 'isTTY', { value: true });
+    require(process.argv[1]).main(process.argv.slice(2)).then(code => { process.exitCode = code; });
+  `;
+  const runOnTerminal = args => spawnSync(process.execPath, ['-e', script, CLI, 'doctor', ...args], {
+    cwd: root, encoding: 'utf8', timeout: 20000,
+  });
+  const interactive = runOnTerminal([]);
+  const json = runOnTerminal(['--json']);
+  const captured = cli(root, ['doctor']);
+  for (const result of [interactive, json, captured]) assert.equal(result.status, 0, result.error?.message || result.stderr);
+  assert.match(interactive.stderr, /^SDD doctor: Checking project configuration/m);
+  assert.match(interactive.stderr, /^SDD doctor: Scanning workflow artifacts/m);
+  assert.match(interactive.stderr, /^SDD doctor: Validating active and archived specs/m);
+  assert.equal(json.stderr, '');
+  assert.equal(captured.stderr, '');
+  assert.equal(interactive.stdout, json.stdout);
+  assert.equal(captured.stdout, json.stdout);
+  assert.equal(JSON.parse(json.stdout).valid, true);
 });
 
 test('CLI context budget: warn exits 0, strict exits 1, inspect exits 0, invalid mode rejected', t => {

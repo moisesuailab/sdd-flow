@@ -53,6 +53,47 @@ test('completed setup can be removed without doctor failure or updater resurrect
   assert.equal(io.exists(root, 'agents/SETUP.md'), false);
 });
 
+test('doctor reads each manifest once when diagnosing an updated project with legacy and archived specs', t => {
+  const { root, spec } = fixture(t);
+  const id = '002-archived';
+  const archive = 'agents/archive/008-renamed';
+  const contract = md.load(root, spec.relative + '/SPEC.md');
+  io.write(root, archive + '/SPEC.md', md.markdown({ ...contract.data, id }, contract.body));
+  project.writeChange(root, { id, relative: archive, change: { ...spec.change, id, mode: 'light', status: 'closed' } });
+  io.write(root, 'agents/archive/003-legacy/SPEC.md', '# Legacy scope\n');
+  spec.change.depends_on = [id];
+  spec.change.sources = ['agents/specs/' + id + '/SPEC.md'];
+  project.writeChange(root, spec);
+  install(root, { update: true });
+
+  const parseYaml = t.mock.method(md, 'parseYaml');
+  const result = doctor(root);
+  assert.equal(result.valid, true, result.errors.join('\n'));
+  assert.deepEqual(result.details.specs, [
+    { id: spec.id, status: 'draft', valid: true },
+    { id, status: 'closed', valid: true },
+  ]);
+  assert.ok(result.warnings.includes('Legacy spec requires migration: 003-legacy'));
+  assert.deepEqual(result.details.retention.issues, []);
+  const manifests = parseYaml.mock.calls.map(call => call.arguments[1]).filter(file => file?.endsWith('/change.yaml'));
+  assert.deepEqual(manifests.sort(), [archive + '/change.yaml', spec.relative + '/change.yaml']);
+});
+
+test('doctor reports Git timeouts without imposing its deadline on standalone privacy inspection', t => {
+  const { root } = fixture(t);
+  const childProcess = require('node:child_process');
+  const git = t.mock.method(childProcess, 'spawnSync', (_command, _args, { timeout }) => {
+    if (timeout) return { status: null, error: { code: 'ETIMEDOUT' } };
+    return { status: 128 }; // Exercise the usual fallback when the project is outside Git.
+  });
+  const result = doctor(root);
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join('\n'), /Git timed out during privacy inspection/);
+  assert.ok(git.mock.calls[0].arguments[2].timeout > 0);
+  assert.equal(require('../lib/privacy').scan(root).indexed, false);
+  assert.equal(git.mock.calls[1].arguments[2].timeout, undefined);
+});
+
 test('numbering supports IDs beyond 999, archives and reserved deleted history', t => {
   const { root } = fixture(t);
   fs.mkdirSync(io.resolve(root, 'agents/archive/1000-old'), { recursive: true });

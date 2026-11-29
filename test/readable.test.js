@@ -46,6 +46,27 @@ test('manual checkbox edits change task state without invalidating scope and nor
   assert.equal(project.approvalValid(root, project.loadSpec(root, spec.id)), false);
 });
 
+test('wrapped evidence stays out of the approved title and keeps a handoff current when only reflowed', async t => {
+  const { root, spec } = fixture(t, { format: 'markdown', method: 'manual' });
+  editMarkdown(root, spec.relative + '/SPEC.md', data => { data.acceptance[0].environment = 'external'; });
+  approve(root, spec.id, 'Reviewer');
+  const file = spec.relative + '/TASK.md';
+  const title = md.load(root, file).data.tasks[0].title;
+  const initialDigest = project.inputDigest(root, spec).digest;
+  const evidence = 'O teste local passou. O resultado foi registrado.';
+  io.write(root, file, io.read(root, file) + '  - Evidência: ' + evidence + '\n');
+  const handoff = require('../lib/handoff').template(root, spec.id);
+  assert.notEqual(handoff.input_digest, initialDigest, 'new evidence changes verification inputs');
+  for (const item of handoff.items) Object.assign(item, { reason: 'External environment unavailable.', safety: 'Wait for an isolated environment.', resume_when: 'An isolated environment is available.' });
+  io.writeJson(root, handoff.path, handoff);
+  io.write(root, file, io.read(root, file).replace(evidence, 'O teste local passou.  \n    O resultado foi registrado.').replace(/\n/g, '\r\n'));
+  assert.equal(md.load(root, file).data.tasks[0].title, title);
+  assert.equal(md.load(root, file).data.tasks[0].evidence, evidence);
+  const result = cli(root, ['check', spec.id, '--phase', 'implement', '--json']);
+  assert.equal(result.status, 0, result.stdout);
+  assert.equal((await verify(root, spec.id, { handoff: handoff.path })).verdict, 'limited');
+});
+
 test('legacy open-task markers remain readable and normalize without losing their states', () => {
   const header = '---\nschema_version: 2\nartifact: tasks\nid: 001-example\nformat: markdown\n---\n\n# Plan\n\n## Tasks\n\n';
   const legacy = header + '- [/] **T01** — Work in progress\n- [>] **T02** — External check\n';
@@ -266,12 +287,16 @@ test('parser rejects duplicate sources of truth, duplicate sections, malformed m
 });
 
 test('ordinary Markdown indentation, plain IDs and wrapped descriptions remain editable without a second state', () => {
-  const source = '---\nschema_version: 2\nartifact: tasks\nid: 001-example\nformat: markdown\n---\n\n# Plano\n\n## TAREFAS ##\n\n- [x] T01 — Validar\n  os consumidores.\n    - cobre: REQ01\n    - depende de: —\n    - Verificacao: As regressões passam.\n';
-  const task = md.parseMarkdown(source).data.tasks[0];
+  const source = '---\nschema_version: 2\nartifact: tasks\nid: 001-example\nformat: markdown\n---\n\n# Plano\n\n## TAREFAS ##\n\n' +
+    '- [x] T01 — Validar\n  os consumidores.\n    - cobre: REQ01,\n      AC01\n    - depende de: —\n    - Verificacao: As regressões\n      passam.\n' +
+    '    - Notas:\n      Próxima ação: revisar o resultado.\n- [ ] T02 — Revisar\n  o resultado.\n';
+  const [task, next] = md.parseMarkdown(source).data.tasks;
   assert.equal(task.status, 'done');
   assert.equal(task.title, 'Validar os consumidores.');
-  assert.deepEqual(task.covers, ['REQ01']);
+  assert.deepEqual(task.covers, ['REQ01', 'AC01']);
   assert.equal(task.verify, 'As regressões passam.');
+  assert.equal(task.notes, 'Próxima ação: revisar o resultado.');
+  assert.equal(next.title, 'Revisar o resultado.');
 });
 
 test('scope revision still works conservatively on a clone without local approval snapshots', t => {

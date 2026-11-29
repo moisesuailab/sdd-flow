@@ -101,6 +101,8 @@ Os exemplos mostram apenas a apresentação do andamento; mantenha também Cobre
 Sem Situação, [ ] significa pendente. Ao marcar [x] ou [-], remova a linha de Situação da tarefa aberta;
 o CLI recusa combinações contraditórias. O roteiro externo fica em USER_TESTS.md, quando necessário.
 O parser continua lendo [/] e [>] de arquivos anteriores; novas gravações usam os três marcadores acima.
+Se um campo precisar quebrar de linha, indente a continuação abaixo dele. O CLI junta as linhas do
+mesmo campo com um espaço, sem alterar o título da tarefa.
 Editar apenas o marcador, Situação ou uma nota de evidência não altera o escopo aprovado. Alterar a tarefa,
 cobertura, dependências ou condição de verificação exige revisão correspondente.
 Situação apenas qualifica uma tarefa aberta no próprio TASK.md. Não crie uma segunda tabela em PROGRESS/STATE.
