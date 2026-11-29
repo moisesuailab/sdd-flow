@@ -4,7 +4,7 @@
 
 - `sdd doctor` shows progress messages on stderr when run interactively (never with `--json` or redirected output, so reports stay byte-identical), reports a Git hang as an error after 15 s instead of blocking, and reads each spec manifest once per run, which removes repeated parsing on projects with many active/archived specs. `sdd privacy` keeps no time limit.
 - Readable specs: a field value (Verify, Evidence, Notes, Covers…) may continue on indented lines below it; the lines are joined with a space and no longer leak into the task title or requirement description.
-- Upgrade note: a spec approved before 3.1.0 whose SPEC.md/TASK.md has an indented continuation line after a field was previously read as part of the title, so its approved digest changes. `sdd check ID --phase implement` then reports a stale approval once; review the scope and record it again (`sdd approve ID --by NAME`, or `sdd revise` when work already started). Specs without such lines are unaffected.
+- Upgrade note: a spec approved before 3.1.0 whose SPEC.md/TASK.md has an indented continuation line after a field was previously read as part of the title, so its approved digest changes. `sdd check ID --phase implement` then reports a stale approval once. Review the scope and record it again with `sdd approve ID --by NAME`, then run `sdd verify ID` to refresh the receipt; task states are kept. Do not use `sdd revise` for this: it would reopen completed tasks although the scope did not change. Closed specs are unaffected until they are reopened, and specs without such lines are unaffected.
 
 ## 3.0.3 — 2026-11-23
 
