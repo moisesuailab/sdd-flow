@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.1 — 2026-11-29
+
+- Documentation only: the 3.1.0 upgrade note now recommends `sdd approve ID --by NAME` followed by `sdd verify ID` (task states are kept) and warns against `sdd revise` for a digest change caused only by the parser, because `revise` reopens completed tasks. 3.1.0 packages shipped the earlier wording. No code changes.
+
 ## 3.1.0 — 2026-11-29
 
 - `sdd doctor` shows progress messages on stderr when run interactively (never with `--json` or redirected output, so reports stay byte-identical), reports a Git hang as an error after 15 s instead of blocking, and reads each spec manifest once per run, which removes repeated parsing on projects with many active/archived specs. `sdd privacy` keeps no time limit.
