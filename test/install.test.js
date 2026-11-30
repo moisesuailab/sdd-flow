@@ -243,20 +243,49 @@ test('native adapters activate commands/skills without overwriting unrelated set
   assert.ok(removed.preserved.includes('.claude/commands/sdd-plan.md'));
   assert.equal(io.read(root, '.claude/commands/sdd-personal.md'), 'Keep my custom command.');
   assert.equal(io.read(root, '.claude/commands/sdd-plan.md'), 'Local customized wrapper.');
-  assert.match(io.read(root, 'CLAUDE.md'), /Existing Claude/);
-  assert.doesNotMatch(io.read(root, 'CLAUDE.md'), /sdd-flow:start/);
+  assert.equal(io.read(root, 'CLAUDE.md'), '# Existing Claude instructions\r\n');
 });
 
 test('removing an adapter restores the original entry point in LF and CRLF checkouts', t => {
   for (const eol of ['\n', '\r\n']) {
     const { root } = fixture(t);
-    const original = ['# Team notes', '', 'Our own rule.', ''].join(eol);
-    io.write(root, 'CLAUDE.md', original);
-    harness(root, 'claude-code');
-    assert.notEqual(io.read(root, 'CLAUDE.md'), original);
-    harness(root, 'claude-code', { remove: true });
-    assert.equal(io.read(root, 'CLAUDE.md'), original);
+    const originals = [
+      ['# Team notes', '', 'Our own rule.', ''].join(eol),
+      ['', '    Literal example', '', '# Team notes', 'Rule with trailing spaces.  ', '', ''].join(eol),
+      '# Team notes without a final newline',
+      '',
+    ];
+    for (const original of originals) {
+      io.write(root, 'CLAUDE.md', original);
+      harness(root, 'claude-code');
+      harness(root, 'claude-code');
+      assert.notEqual(io.read(root, 'CLAUDE.md'), original);
+      harness(root, 'claude-code', { remove: true });
+      assert.equal(io.read(root, 'CLAUDE.md'), original);
+    }
   }
+});
+
+test('removing a previously installed entry point preserves bytes around its managed block', t => {
+  const { root } = fixture(t);
+  const file = 'CLAUDE.md';
+  harness(root, 'claude-code');
+  harness(root, 'claude-code', { remove: true });
+  assert.equal(io.exists(root, file), false);
+  harness(root, 'claude-code');
+  const installed = block(io.read(root, file)).content;
+  const prefix = '\r\n    A literal example from the team.\r\n\r\n';
+  const suffix = '\r\n\r\n# Team rules\r\nPreserve our indentation.  \r\n\r\n';
+  const existing = prefix + installed + suffix;
+  io.write(root, file, existing);
+  const stateFile = 'agents/.sdd/adapters.json';
+  const state = io.json(root, stateFile);
+  state['claude-code'][file] = { hash: io.hash(installed), block: true };
+  io.writeJson(root, stateFile, state);
+  assert.ok(harness(root, 'claude-code', { remove: true, dryRun: true }).removed.includes(file));
+  assert.equal(io.read(root, file), existing);
+  harness(root, 'claude-code', { remove: true });
+  assert.equal(io.read(root, file), prefix + suffix);
 });
 
 test('adapter refresh recognizes unchanged 1.3.3 commands but preflights custom commands', t => {

@@ -24,7 +24,9 @@ Project-specific skills remain canonical in agents/skills/ and are discovered th
 the workflow skill directs the agent to load selected bodies.
 
 Installations preserve unrelated command files and existing settings.
-Removal is ownership-aware. These adapters install knowledge entry points, not a sandbox or permissions policy.
+Removal preserves project text and whitespace around the managed `CLAUDE.md` block. Older installs may leave
+separator lines when the inventory does not record which whitespace the adapter added.
+These adapters install knowledge entry points, not a sandbox or permissions policy.
 Use the tool's native controls to enforce execution permissions.
 
 ## Export a directory

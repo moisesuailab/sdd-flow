@@ -2,6 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const io = require('../lib/io');
 const md = require('../lib/markdown');
 const project = require('../lib/project');
@@ -148,6 +149,86 @@ test('executed external failures and failed manual observations stay failed even
   const next = transfer(second.root, second.spec);
   assert.equal((await verify(second.root, second.spec.id, { evidence: observed.path, handoff: next.path })).verdict, 'failed');
   assert.equal((await verify(second.root, second.spec.id, { handoff: next.path })).verdict, 'failed', 'Omitting failed manual evidence must not waive the known failure');
+});
+
+test('a missing current receipt does not let a handoff hide an archived failure for the same inputs', async t => {
+  const { root, spec } = externalAutomation(t);
+  editConfig(root, cfg => { cfg.checks[1].command = 'node -e "process.exit(9)"'; });
+  approve(root, spec.id, 'Reviewer');
+  const failed = await verify(root, spec.id, { runExternal: true });
+  assert.equal(failed.verdict, 'failed');
+  const archive = spec.relative + '/runs/' + failed.run_id + '/receipt.json';
+  const archived = io.read(root, archive);
+  const file = project.receiptFile(spec);
+  const plan = transfer(root, spec);
+  const later = new Date(Date.parse(failed.at) + 60000).toISOString().replace(/[:.]/g, '-');
+  io.write(root, spec.relative + '/runs/' + later + '-12345678/unit.log', 'Interrupted run; no receipt.\n');
+  fs.unlinkSync(io.resolve(root, file));
+  const result = cli(root, ['verify', spec.id, '--handoff', plan.path, '--json']);
+  assert.equal(result.status, 1, result.stdout || result.stderr);
+  const rerun = JSON.parse(result.stdout);
+  assert.equal(rerun.verdict, 'failed');
+  assert.equal(rerun.input_digest, failed.input_digest);
+  assert.equal(rerun.checks[1].executed, false);
+  assert.equal(rerun.checks[1].previous_failure_run, failed.run_id);
+  assert.equal(io.read(root, archive), archived);
+  assert.throws(() => close(root, spec.id, { by: 'Reviewer', note: 'No separate contract.' }), /requires a full passed/);
+
+  io.write(root, 'arithmetic.js', io.read(root, 'arithmetic.js') + '\n// New implementation version.\n');
+  fs.unlinkSync(io.resolve(root, file));
+  const updated = await verify(root, spec.id, { handoff: transfer(root, spec).path });
+  assert.notEqual(updated.input_digest, failed.input_digest);
+  assert.equal(updated.verdict, 'limited');
+});
+
+test('missing private receipts preserve manual failures until a newer observation or explicit reopen', async t => {
+  const { root, spec } = externalManual(t, { mode: 'light', format: 'markdown' });
+  const { evidenceTemplate } = require('../lib/verification');
+  approve(root, spec.id, 'Reviewer');
+  const plan = transfer(root, spec);
+  const file = io.resolve(root, project.receiptFile(spec));
+  function observation(result) {
+    const evidence = evidenceTemplate(root, spec.id);
+    Object.assign(evidence.cases[0], { result, by: 'Observer', at: new Date().toISOString(), notes: 'Recorded an observation in the test fixture.' });
+    io.writeJson(root, evidence.path, evidence);
+    return evidence.path;
+  }
+  const failed = await verify(root, spec.id, { evidence: observation('failed') });
+  fs.unlinkSync(file);
+  const carried = await verify(root, spec.id, { handoff: plan.path });
+  assert.equal(carried.verdict, 'failed');
+  assert.equal(carried.criteria[0].previous_failure_run, failed.run_id);
+  const passed = await verify(root, spec.id, { evidence: observation('passed') });
+  assert.equal(passed.verdict, 'passed');
+  fs.unlinkSync(file);
+  assert.throws(() => currentReceipt(root, project.loadSpec(root, spec.id)), /No verification/);
+  assert.equal((await verify(root, spec.id, { handoff: plan.path })).verdict, 'limited');
+
+  await verify(root, spec.id, { evidence: observation('failed') });
+  assert.equal(cli(root, ['cancel', spec.id, '--by', 'Reviewer', '--reason', 'Pause this change.']).status, 0);
+  assert.equal(cli(root, ['reopen', spec.id, '--by', 'Reviewer', '--reason', 'Start a new verification cycle.']).status, 0);
+  assert.equal(fs.existsSync(file), false);
+  assert.equal((await verify(root, spec.id, { handoff: plan.path })).verdict, 'limited');
+});
+
+test('damaged run history blocks an unobserved handoff but not fresh execution of all checks', async t => {
+  const { root, spec } = externalAutomation(t);
+  approve(root, spec.id, 'Reviewer');
+  const observed = await verify(root, spec.id, { runExternal: true });
+  const archived = spec.relative + '/runs/' + observed.run_id + '/receipt.json';
+  const damaged = '{"unfinished":';
+  io.write(root, archived, damaged);
+  fs.unlinkSync(io.resolve(root, project.receiptFile(spec)));
+  const plan = transfer(root, spec);
+  await assert.rejects(verify(root, spec.id, { handoff: plan.path }), {
+    code: 'INVALID_VERIFICATION_RECEIPT',
+    message: /Cannot use archived verification receipt/,
+  });
+  assert.equal(io.exists(root, project.receiptFile(spec)), false);
+  const rerun = await verify(root, spec.id, { runExternal: true });
+  assert.equal(rerun.verdict, 'passed');
+  assert.equal(rerun.checks[1].executed, true);
+  assert.equal(io.read(root, archived), damaged);
 });
 
 test('handoff is bound to the tested source and cannot waive a local check', async t => {

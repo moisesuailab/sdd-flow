@@ -151,6 +151,8 @@ Os checks advisory não executados ou falhos aparecem em warnings.
 
 - Um handoff só vale para seus inputs; mudança em código/plano exige revisar as limitações.
 - Uma falha observada nos mesmos inputs não desaparece ao omitir evidência ou pular a execução externa.
+  Se o recibo corrente estiver ausente, `verify` pode conservar essa falha a partir da última execução
+  registrada no mesmo ciclo. O encerramento continua exigindo um novo recibo.
 - Guia/JSON alterado depois da verificação exige uma nova verificação antes de fechar.
 - Todos os comandos continuam sujeitos às permissões reais. O CLI não é um sandbox.
 - sdd status mostra o resultado do encerramento e as verificações pendentes.

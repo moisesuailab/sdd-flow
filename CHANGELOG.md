@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.2 — 2026-11-30
+
+- If the current verification receipt is missing, a fresh `sdd verify` preserves failures from the latest archived run for the same inputs and lifecycle, including when an external check is deferred or a manual observation is omitted.
+- Claude Code adapter removal preserves the team's whitespace in `CLAUDE.md`, including indentation and line endings. Adapters installed by earlier versions have no record of what was added, so their removal may leave a few separator lines.
+
 ## 3.2.1 — 2026-11-30
 
 - Updates and native adapters recognize managed text across LF and CRLF checkouts. An unrecognized `AGENTS.md` block remains a conflict when its installation inventory is missing.
