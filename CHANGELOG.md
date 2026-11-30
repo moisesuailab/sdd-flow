@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.0 — 2026-11-30
+
+- Context drift (advisory): `sdd approve` now fingerprints the references declared in `change.yaml` (by section when one is selected) and the workflow instructions. `sdd check ID --phase implement` and `sdd context` warn when they change, `sdd context ID --inspect` lists included and omitted references with the reason and what changed, and `sdd context ID --acknowledge --by NAME --reason TEXT` records a reviewed baseline without touching the approved scope. Specs approved before 3.2.0 report `unrecorded` and produce no warnings. For specs approved from 3.2.0 on, a later `sdd update` that changes managed prompts or rules is reported as drift until it is reviewed or acknowledged.
+- Task-scoped references: `tasks: [T01]` on `context`, `sources`, `capabilities`, `decisions` (key `path`) and `skills` (key `name`) entries narrows a task packet. Shared rules and policies stay common, and `sources` remain in research/plan packets and available on demand elsewhere.
+- Context audit (opt-in): `sdd context ID --record` stores document paths and hashes, never bodies, in local history and prints a context ID. `sdd verify ID --context-id ID [--reviewed-path FILE --by NAME]` links packets to the receipt and reports whether scope, declared references and phase instructions still match. A diff review is a reviewer declaration, not captured agent activity.
+- `sdd status ID` reports `next_task` and `next_action` from approval and dependencies. Native `/sdd-<phase>` commands accept a task ID, and the entry point tells agents to reload their packet after compaction or a handoff.
+- Verification is stricter: a passing automated check no longer marks a criterion as passed while a task that covers it is still open (it is reported as `not_run` with the waiting tasks), `acceptance_verified` is true only for a passed full verification, and closure records the same value.
+- Compatibility: scope digests and verification inputs are unchanged, so approvals and receipts from 3.1.x stay current, and string references keep working.
+
 ## 3.1.1 — 2026-11-29
 
 - Documentation only: the 3.1.0 upgrade note now recommends `sdd approve ID --by NAME` followed by `sdd verify ID` (task states are kept) and warns against `sdd revise` for a digest change caused only by the parser, because `revise` reopens completed tasks. 3.1.0 packages shipped the earlier wording. No code changes.

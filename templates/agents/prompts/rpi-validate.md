@@ -12,9 +12,11 @@ Review the requirement-to-acceptance links and actual test assertions, failure c
 Compare available baseline results with the changed behavior and affected consumers. Identify pre-existing issues
 without silently weakening required acceptance, changing expected results, or expanding scope into unrelated repairs.
 Inspect the diff, existing work and untracked files; do not attribute unrelated changes to this spec without evidence.
+Link recorded task packets with --context-id. Use --reviewed-path and --by only for an actual diff review.
 
 Run sdd verify ID --scope partial for diagnostic feedback or sdd verify ID for the final check.
-The CLI executes only the configured commands. Runtime records stay under .sdd/ in readable specs and are ignored by Git; raw command output is not stored by default. Consult PRIVACY.md before retaining opt-in logs or sharing evidence. It records exit codes, timeouts, logs and an input digest.
+The CLI runs configured checks and records exits, timeouts and input fingerprints. Runtime records stay local;
+raw output logging is opt-in (see PRIVACY.md).
 A failed required command fails verification. Advisory failures remain visible warnings.
 External commands are skipped unless --run-external is explicitly authorized. An unexecuted case remains unverified.
 

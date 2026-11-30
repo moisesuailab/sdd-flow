@@ -35,6 +35,7 @@ Only explicit skill selections load bodies and metadata into the packet; the com
 with sdd skills list. Equivalent whole-file references are deduplicated without undoing task-scoped selection;
 explicit section references remain available. CLI JSON emits one content body with entry metadata, rather than two copies.
 Sources/research are included during research/plan and remain available on demand otherwise.
+Optional `tasks` on manifest references narrow the packet; shared rules and normative scope still apply.
 
 Large documents can be selected by an exact ATX heading. Heading extraction ignores fenced code;
 it ends at the next heading of equal or higher level. The budget measures UTF-8 bytes rather than estimating
@@ -42,7 +43,7 @@ model tokens. The default budget is a project setting, not a universal optimum.
 `context.budget_mode` (default `warn`, override with `--budget-mode`) controls overflow: `warn` returns the full
 untruncated packet with a warning and `fits_budget: false`; `strict` raises CONTEXT_BUDGET_EXCEEDED, a recoverable
 selection checkpoint. Full packets depend on available memory and the harness's capacity.
-Use --inspect to get sizes/remedies without emitting bodies. Referenced context/source files may reach 64 MiB;
+Use --inspect for sizes, selection reasons, and reference drift without emitting bodies. Referenced files may reach 64 MiB;
 config, manifests and other internal files keep the 2 MiB limit.
 The framework cannot intercept arbitrary chat input; intake guidance handles broad requests at the agent level.
 
@@ -70,6 +71,16 @@ Changing its by field is not a security boundary. Tool permission enforcement be
 Prior scope snapshots are preserved separately. Explicit revisions compare structured requirements,
 acceptance and task links, reopen impacted tasks/dependents, and conservatively reopen all for broad policy/prose changes.
 This comparison supports impact review; it does not infer all semantic dependencies.
+
+Approval snapshots also fingerprint direct declared references (by section when selected). Context drift is advisory
+and separate from approval and verification freshness. An explicit `sdd context ID --acknowledge --by ... --reason ...`
+records a reviewed baseline for an unchanged approved scope. Older or unavailable snapshots do not imply a matching baseline.
+Snapshots also cover the common instructions and each phase procedure. A task packet reports instruction drift for its
+own phase. The entry point directs the agent to refresh its task packet after compaction instead of relying on a summary.
+
+Opt-in `sdd context ID --record` stores document identifiers and hashes of the emitted packet in local history.
+`sdd verify ID --context-id ...` links it to a run and compares scope, declared references and phase instructions.
+Optional diff review is a reviewer declaration. Tool activity outside the CLI and the full model input are not captured.
 
 ## Evidence freshness
 

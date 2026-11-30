@@ -90,9 +90,8 @@ In change.yaml select capabilities, decisions, skills and dependency spec IDs.
 Prefer current capability contracts for reusable behavior; depends_on is only for real execution prerequisites.
 Use optional related for historical spec IDs and historical: true on source/context objects only for nonessential provenance.
 Missing unfinished dependencies warn during planning so the existing spec can be repaired, but must be resolved before execution.
-Use context entries as a project-relative path or {path: ..., section: Exact heading}.
-Keep sources as paths or explicit path/section references to original requirements, which remain discoverable.
-Do not populate every project artifact merely because a template exists.
+Use project-relative paths or {path: ..., section: Exact heading}. Keep links to original requirements.
+For task-only references, add tasks: [T01] to the path mapping (name for skills). Keep shared constraints common.
 For meaningful changes, add a short impact/regression note in SPEC's body: affected consumers/shared contracts,
 behavior to preserve, relevant regression checks and any migration/cache/integration considerations.
 Inspect only applicable areas; a small isolated change may need one sentence. Do not create a duplicate impact document.

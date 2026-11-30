@@ -5,8 +5,9 @@ const assert = require('node:assert/strict');
 const io = require('../lib/io');
 const md = require('../lib/markdown');
 const project = require('../lib/project');
+const { approve, check } = require('../lib/check');
 const { context } = require('../lib/context');
-const { fixture, editMarkdown, editConfig } = require('../test-support/project');
+const { fixture, editMarkdown, editConfig, cli } = require('../test-support/project');
 
 test('task context selects relevant acceptance and skills without loading history or every skill body', t => {
   const { root, spec } = fixture(t);
@@ -138,4 +139,152 @@ test('large original requirement sources can be referenced by an exact section',
   assert.match(packet.content, /Add two numbers/);
   assert.doesNotMatch(packet.content, /UNRELATED_FEATURE/);
   assert.ok(project.inputDigest(root, project.loadSpec(root, spec.id)).digest);
+});
+
+test('task references keep shared constraints and leave other tasks’ documents out of the packet', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  editMarkdown(root, spec.relative + '/TASK.md', data => {
+    data.tasks.push({ ...data.tasks[0], id: 'T02', title: 'Handle the secondary behavior.' });
+  });
+  io.write(root, 'agents/POLICIES.md', 'MANDATORY_CONSTRAINT');
+  io.write(root, 'shared.md', '# Shared\n\nCOMMON_REFERENCE');
+  io.write(root, 'requirements.md', '# Product\n\n## First rule\n\nORIGINAL_REQUIREMENT');
+  const capability = 'agents/current/arithmetic.md';
+  const decision = 'agents/decisions/rounding.md';
+  io.write(root, capability, md.markdown({ kind: 'capability', status: 'active' }, '# Behavior\n\nFIRST_TASK_CONTRACT'));
+  io.write(root, decision, md.markdown({ kind: 'decision', status: 'active' }, '# Choice\n\nSECOND_TASK_ADR'));
+  io.write(root, 'agents/skills/secondary/SKILL.md', md.markdown({ name: 'secondary', description: 'Secondary workflow' },
+    '# Procedure\n\nSECOND_TASK_SKILL\n\n' + 'A worked example line.\n'.repeat(2500)));
+  spec.change.capabilities = [{ path: capability, tasks: ['T01'] }];
+  spec.change.decisions = [{ path: decision, tasks: ['T02'] }];
+  spec.change.context = ['shared.md'];
+  spec.change.sources = [{ path: 'requirements.md', section: 'First rule', tasks: ['T01'] }];
+  spec.change.skills = [{ name: 'secondary', tasks: ['T02'] }];
+  project.writeChange(root, spec);
+  assert.equal(check(root, spec.id).valid, true);
+
+  const first = context(root, spec.id, { task: 'T01', budgetMode: 'strict' });
+  assert.equal(first.fits_budget, true);
+  assert.match(first.content, /MANDATORY_CONSTRAINT/);
+  assert.match(first.content, /COMMON_REFERENCE/);
+  assert.match(first.content, /FIRST_TASK_CONTRACT/);
+  assert.doesNotMatch(first.content, /SECOND_TASK|Secondary workflow|ORIGINAL_REQUIREMENT/);
+  assert.match(context(root, spec.id, { phase: 'plan', task: 'T01' }).content, /ORIGINAL_REQUIREMENT/);
+  const second = context(root, spec.id, { task: 'T02' });
+  assert.equal(second.fits_budget, false);
+  assert.match(second.content, /SECOND_TASK_SKILL/);
+  assert.doesNotMatch(second.content, /FIRST_TASK_CONTRACT/);
+  const inspection = context(root, spec.id, { task: 'T01', inspect: true });
+  assert.ok(inspection.omitted.some(entry => entry.target === decision && entry.reason === 'other tasks'));
+  assert.ok(inspection.omitted.some(entry => entry.section === 'First rule' && entry.reason.includes('on demand')));
+  assert.doesNotMatch(JSON.stringify(inspection), /FIRST_TASK_CONTRACT|SECOND_TASK_SKILL/);
+  assert.match(context(root, spec.id).content, /SECOND_TASK_ADR/);
+
+  spec.change.skills[0].tasks = ['T99'];
+  project.writeChange(root, spec);
+  assert.match(check(root, spec.id).errors.join('\n'), /unknown task T99/);
+});
+
+test('approved reference drift is detected per task and can be reviewed without reopening work', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  editMarkdown(root, spec.relative + '/TASK.md', data => {
+    data.tasks.push({ ...data.tasks[0], id: 'T02', title: 'Check the secondary behavior.' });
+  });
+  const decision = 'agents/decisions/rounding.md';
+  const rule = value => md.markdown({ kind: 'decision', status: 'active' }, '# Rounding\n\n' + value);
+  io.write(root, decision, rule('Round down.'));
+  io.write(root, 'examples.md', '# Examples\n\n## Applicable\n\nExample one.\n\n## Other\n\nExample two.');
+  spec.change.decisions = [{ path: decision, tasks: ['T01'] }];
+  spec.change.context = [{ path: 'examples.md', section: 'Applicable' }, spec.relative + '/TASK.md'];
+  project.writeChange(root, spec);
+  const approval = approve(root, spec.id, 'Reviewer');
+  const inspect = task => context(root, spec.id, { task, inspect: true });
+  assert.equal(inspect('T01').freshness.status, 'current');
+
+  editMarkdown(root, spec.relative + '/TASK.md', data => { data.tasks[0].evidence = 'Observed the check.'; });
+  io.write(root, 'examples.md', '# Examples\n\n## Applicable\n\nExample one.\n\n## Other\n\nUnrelated section edit.');
+  assert.equal(inspect('T01').freshness.status, 'current');
+
+  io.write(root, decision, rule('Round up.'));
+  assert.equal(inspect('T01').approval, 'current');
+  assert.deepEqual(inspect('T01').freshness.changes.map(change => [change.target, change.status]), [[decision, 'changed']]);
+  assert.equal(inspect('T02').freshness.status, 'current');
+  assert.match(check(root, spec.id, { phase: 'implement' }).warnings.join('\n'), /Context references changed/);
+  assert.match(context(root, spec.id, { task: 'T01' }).content, /--task T01 --inspect/);
+
+  const acknowledge = () => cli(root, ['context', spec.id, '--acknowledge', '--by', 'Reviewer', '--reason', 'Reviewed against the same scope.', '--json']);
+  const review = acknowledge();
+  assert.equal(review.status, 0, review.stdout || review.stderr);
+  assert.equal(JSON.parse(review.stdout).updated, true);
+  assert.equal(JSON.parse(acknowledge().stdout).updated, false);
+  const stored = project.loadSpec(root, spec.id).change.approval;
+  assert.equal(stored.digest, approval.digest);
+  assert.equal(stored.at, approval.at);
+  assert.equal(io.json(root, spec.relative + '/' + stored.context_review).type, 'context-review');
+  assert.equal(inspect('T01').freshness.baseline, 'review');
+  assert.equal(inspect('T01').freshness.status, 'current');
+  assert.equal(md.load(root, spec.relative + '/TASK.md').data.tasks[0].status, 'done');
+
+  io.write(root, 'examples.md', '# Examples\n\n## Renamed heading\n\nExample one.');
+  assert.ok(inspect('T01').omitted.some(entry => entry.section === 'Applicable' && /heading not found/.test(entry.reason)));
+  assert.equal(inspect('T01').freshness.changes[0].status, 'unavailable');
+  assert.throws(() => context(root, spec.id, { task: 'T01' }), /heading not found/);
+});
+
+test('older approval records remain valid and inspection stays read-only', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const approval = approve(root, spec.id, 'Reviewer');
+  const file = spec.relative + '/' + approval.snapshot;
+  const snapshot = io.json(root, file);
+  delete snapshot.context_instructions;
+  io.writeJson(root, file, snapshot);
+  const previous = context(root, spec.id, { inspect: true });
+  assert.equal(previous.approval, 'current');
+  assert.equal(previous.freshness.instruction_status, 'unrecorded');
+  delete snapshot.context_sources;
+  io.writeJson(root, file, snapshot);
+  const history = spec.relative + '/.sdd/history';
+  const before = io.walk(root, history);
+  const result = cli(root, ['context', spec.id, '--inspect', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).freshness.status, 'unrecorded');
+  assert.equal(check(root, spec.id, { phase: 'implement' }).valid, true);
+  assert.equal(cli(root, ['context', spec.id, '--inspect', '--record']).status, 1);
+  assert.deepEqual(io.walk(root, history), before);
+
+  editMarkdown(root, spec.relative + '/SPEC.md', data => { data.requirements[0].description = 'Add finite numbers only.'; });
+  const review = cli(root, ['context', spec.id, '--acknowledge', '--by', 'Reviewer', '--reason', 'Review old records.', '--json']);
+  assert.equal(review.status, 1);
+  assert.match(review.stdout, /current scope approval/);
+  assert.deepEqual(io.walk(root, history), before);
+});
+
+test('instruction drift is scoped to the phase and the packet reloads current guidance', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const approval = approve(root, spec.id, 'Reviewer');
+  const rules = 'agents/RULES.md';
+  const plan = 'agents/prompts/rpi-plan.md';
+  const implement = 'agents/prompts/rpi-implement.md';
+  const append = (file, text) => io.write(root, file, io.read(root, file) + '\n' + text + '\n');
+  const inspect = phase => context(root, spec.id, { phase, task: 'T01', inspect: true });
+
+  append(plan, 'PLANNING_ONLY_INSTRUCTION');
+  assert.equal(inspect('implement').freshness.instruction_status, 'current');
+  assert.equal(inspect('plan').freshness.changes[0].target, plan);
+  append(rules, 'CURRENT_RULE_INSTRUCTION');
+  append(implement, 'CURRENT_PHASE_INSTRUCTION');
+  const preview = inspect('implement');
+  assert.equal(preview.freshness.instruction_status, 'changed');
+  assert.deepEqual(preview.freshness.changes.map(item => [item.field, item.target]), [['instructions', rules], ['instructions', implement]]);
+  assert.equal(preview.approval, 'current');
+  assert.match(check(root, spec.id, { phase: 'implement' }).warnings.join('\n'), /Context references changed \(2\)/);
+  const freshPacket = context(root, spec.id, { task: 'T01' });
+  assert.match(freshPacket.content, /CURRENT_RULE_INSTRUCTION/);
+  assert.match(freshPacket.content, /CURRENT_PHASE_INSTRUCTION/);
+  assert.doesNotMatch(freshPacket.content, /PLANNING_ONLY_INSTRUCTION|instruction_status/);
+
+  const reviewed = cli(root, ['context', spec.id, '--acknowledge', '--by', 'Reviewer', '--reason', 'Reviewed workflow guidance.', '--json']);
+  assert.equal(reviewed.status, 0, reviewed.stdout);
+  assert.equal(inspect('implement').freshness.instruction_status, 'current');
+  assert.equal(project.loadSpec(root, spec.id).change.approval.digest, approval.digest);
 });

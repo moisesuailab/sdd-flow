@@ -112,6 +112,15 @@ test('native adapters activate commands/skills without overwriting unrelated set
   harness(root, 'opencode');
   assert.ok(io.exists(root, '.claude/skills/sdd-flow/SKILL.md'));
   assert.ok(io.exists(root, '.opencode/commands/sdd-close.md'));
+  for (const prefix of ['.claude', '.opencode']) {
+    const implementation = io.read(root, prefix + '/commands/sdd-implement.md');
+    assert.match(implementation, /next_task and next_action from sdd status/);
+    assert.match(implementation, /--phase implement with --task TASK_ID/);
+    assert.match(implementation, /refresh it after compaction/);
+  }
+  assert.match(io.read(root, 'AGENTS.md'), /The packet already includes rules, policies, map and phase procedure/);
+  assert.match(io.read(root, 'AGENTS.md'), /refresh it before continuing after compaction/);
+  assert.match(io.read(root, 'AGENTS.md'), /the refreshed packet for current workflow rules/);
   assert.match(io.read(root, 'CLAUDE.md'), /Existing Claude/);
   assert.equal(JSON.parse(io.read(root, '.claude/settings.json')).model, 'existing');
   io.write(root, '.claude/commands/sdd-plan.md', 'Local customized wrapper.');

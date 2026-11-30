@@ -16,7 +16,8 @@ const HELP = [
   'sdd init [--mode light|standard|rigorous] [--harness claude-code|opencode] [--docs]',
   'sdd docs [--types prd,roadmap,sd,ds,adr] [--dry-run]',
   'sdd new <name> [--mode light|standard|rigorous]',
-  'sdd context <spec> [--phase implement] [--task T01] [--inspect] [--include-private] [--max-bytes N] [--budget-mode warn|strict] [--json]',
+  'sdd context <spec> [--phase implement] [--task T01] [--inspect|--record] [--include-private] [--max-bytes N] [--budget-mode warn|strict]',
+  'sdd context <spec> --acknowledge --by <name> --reason <reason>',
   'sdd skills list | show <name> | migrate [--dry-run]',
   'sdd check <spec> [--phase plan|implement|validate|close] [--final] [--json]',
   'sdd approve <spec> --by <name>',
@@ -24,6 +25,7 @@ const HELP = [
   'sdd evidence <spec> [--out path.json]',
   'sdd handoff <spec>',
   'sdd verify <spec> [--scope full|partial] [--evidence path.json] [--handoff path.json] [--run-external]',
+  '                  [--context-id ID ...] [--reviewed-path FILE ... --by <name>]',
   'sdd close <spec> --by <name> [--note reason] [--archive]',
   'sdd reopen <spec> --by <name> --reason <reason>',
   'sdd cancel <spec> --by <name> --reason <reason>',
@@ -55,15 +57,18 @@ const OPTIONS = {
   out: { type: 'string' }, scope: { type: 'string' }, evidence: { type: 'string' },
   note: { type: 'string' }, archive: { type: 'boolean' }, reason: { type: 'string' },
   'dry-run': { type: 'boolean' }, 'replace-managed': { type: 'boolean' }, remove: { type: 'boolean' },
-  inspect: { type: 'boolean' },
+  inspect: { type: 'boolean' }, record: { type: 'boolean' }, acknowledge: { type: 'boolean' },
+  'context-id': { type: 'string', multiple: true }, 'reviewed-path': { type: 'string', multiple: true },
   handoff: { type: 'string' }, 'run-external': { type: 'boolean' },
   docs: { type: 'boolean' }, types: { type: 'string' },
   name: { type: 'string' }, number: { type: 'string' }, permanent: { type: 'boolean' }, all: { type: 'boolean' },
 };
 const ALLOWED = {
   privacy: ['staged'],
-  init: ['mode', 'harness', 'docs'], docs: ['types', 'dry-run'], new: ['mode'], context: ['phase', 'task', 'max-bytes', 'budget-mode', 'inspect', 'include-private'],
-  skills: ['dry-run'], check: ['phase', 'final'], approve: ['by'], evidence: ['out'], handoff: [], verify: ['scope', 'evidence', 'handoff', 'run-external'],
+  init: ['mode', 'harness', 'docs'], docs: ['types', 'dry-run'], new: ['mode'],
+  context: ['phase', 'task', 'max-bytes', 'budget-mode', 'inspect', 'include-private', 'record', 'acknowledge', 'by', 'reason'],
+  skills: ['dry-run'], check: ['phase', 'final'], approve: ['by'], evidence: ['out'], handoff: [],
+  verify: ['scope', 'evidence', 'handoff', 'run-external', 'context-id', 'reviewed-path', 'by'],
   close: ['by', 'note', 'archive'], reopen: ['by', 'reason'], cancel: ['by', 'reason'],
   status: ['all'], doctor: [], update: ['dry-run', 'replace-managed'], migrate: ['dry-run', 'readable'],
   harness: ['remove', 'dry-run'], export: ['out'],
@@ -81,6 +86,13 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
   if (!ALLOWED[command]) throw new Error('Unknown command: ' + command + '\nRun sdd help');
   for (const key of Object.keys(values)) {
     if (key !== 'json' && !ALLOWED[command].includes(key)) throw new Error('--' + key + ' is not supported by ' + command);
+  }
+  if (command === 'context') {
+    if (values.acknowledge && Object.keys(values).some(key => !['acknowledge', 'by', 'reason', 'json'].includes(key))) {
+      throw new Error('--acknowledge only accepts --by, --reason and --json');
+    }
+    if (!values.acknowledge && (values.by !== undefined || values.reason !== undefined)) throw new Error('--by and --reason require --acknowledge');
+    if (values.inspect && values.record) throw new Error('--inspect is read-only and cannot be combined with --record');
   }
   const maximum = command === 'skills' ? 3 : ['init', 'doctor', 'privacy', 'update', 'docs', 'reconcile'].includes(command) ? 1 : 2;
   if (positionals.length > maximum) throw new Error('Unexpected positional arguments');
@@ -108,7 +120,13 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
       }
       case 'docs': return require('../lib/documents').scaffold(root, { types: values.types, dryRun: values['dry-run'] });
       case 'new': return project.createSpec(root, first, values.mode);
-      case 'context': return require('../lib/context').context(root, first, { phase: values.phase, task: values.task, maxBytes: values['max-bytes'] ? Number(values['max-bytes']) : undefined, budgetMode: values['budget-mode'], inspect: values.inspect, includePrivate: values['include-private'] });
+      case 'context': {
+        if (values.acknowledge) return require('../lib/context-sources').acknowledge(root, first, { by: values.by, reason: values.reason });
+        return require('../lib/context').context(root, first, {
+          phase: values.phase, task: values.task, maxBytes: values['max-bytes'] ? Number(values['max-bytes']) : undefined,
+          budgetMode: values['budget-mode'], inspect: values.inspect, includePrivate: values['include-private'], record: values.record,
+        });
+      }
       case 'skills': {
         if (first === 'migrate') return installation.migrateSkills(root, { dryRun: values['dry-run'] });
         const catalog = project.skills(root);
@@ -128,7 +146,10 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
       case 'revise': return require('../lib/revisions').revise(root, first, { by: values.by, reason: values.reason, dryRun: values['dry-run'] });
       case 'evidence': return lifecycle.evidenceTemplate(root, first, values.out);
       case 'handoff': return require('../lib/handoff').template(root, first);
-      case 'verify': return lifecycle.verify(root, first, { scope: values.scope, evidence: values.evidence, handoff: values.handoff, runExternal: values['run-external'] });
+      case 'verify': return lifecycle.verify(root, first, {
+        scope: values.scope, evidence: values.evidence, handoff: values.handoff, runExternal: values['run-external'],
+        contextIds: values['context-id'], reviewedPaths: values['reviewed-path'], by: values.by,
+      });
       case 'close': return lifecycle.close(root, first, { by: values.by, note: values.note, archive: values.archive });
       case 'rename':
       case 'archive':
@@ -178,9 +199,11 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
         const result = items.map(item => {
           try {
             const spec = project.loadSpec(root, item.id, options);
+            const approved = !spec.legacy && project.approvalValid(root, spec);
             return { id: spec.id, name: item.name, location: item.location, path: spec.relative, status: spec.legacy ? 'legacy' : spec.change.status,
-              approval: spec.legacy ? 'legacy' : project.approvalValid(root, spec) ? 'current' : 'missing-or-stale',
-              closure: spec.change?.closure || null };
+              approval: spec.legacy ? 'legacy' : approved ? 'current' : 'missing-or-stale',
+              closure: spec.change?.closure || null,
+              ...(first && require('../lib/progress').next(root, spec, approved)) };
           } catch (error) {
             return { id: item.id, name: item.name, path: item.relative, status: 'invalid', error: error.message };
           }
@@ -203,7 +226,8 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
       case 'export': return adapters.exportBundle(root, first, values.out);
     }
   }
-  const writes = mutating.has(command) || (command === 'skills' && first === 'migrate');
+  const writes = mutating.has(command) || (command === 'skills' && first === 'migrate') ||
+    (command === 'context' && (values.record || values.acknowledge));
   const privacy = require('../lib/privacy');
   const observed = await privacy.collect(root, () => writes && !values['dry-run'] ? io.locked(root, action) : action());
   const result = privacy.sanitize(observed.result);
@@ -215,8 +239,10 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
   if (command === 'context' && values.json && Array.isArray(result.entries)) {
     result.entries = result.entries.map(({ content, ...entry }) => ({ ...entry, bytes: Buffer.byteLength(content) }));
   }
-  if (!values.json && typeof result.content === 'string') console.log(result.content);
-  else console.log(JSON.stringify(result, null, 2));
+  if (!values.json && typeof result.content === 'string') {
+    if (result.context_id) console.error('SDD context ID: ' + result.context_id);
+    console.log(result.content);
+  } else console.log(JSON.stringify(result, null, 2));
   if (result.valid === false || result.verdict === 'failed' || result.conflicts?.length) return 1;
   if (result.verdict === 'partial') return 2;
   return 0;

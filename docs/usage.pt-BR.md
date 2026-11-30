@@ -7,7 +7,8 @@ Consulte [formato legível](readable-specs.pt-BR.md) e [privacidade](privacy.pt-
 
 O objetivo é metodológico: organização, contexto pertinente e rastreabilidade. O fluxo não cria um orquestrador.
 Leia methodology.pt-BR.md para a comparação com as versões analisadas e local-testing.pt-BR.md para testar.
-Fases podem ocorrer na mesma conversa; após compactação ou troca de sessão, retome pelos arquivos canônicos.
+Fases podem ocorrer na mesma conversa. Após compactação, transferência ou troca de sessão, o agente recupera a
+tarefa com `sdd status ID` se necessário e carrega de novo o pacote de contexto antes de continuar.
 
 Defina documentation.language: pt-BR em config.yaml para os documentos do aplicativo.
 Preserve português correto e UTF-8. As instruções do método continuam em inglês, sem impor inglês às specs.
@@ -142,6 +143,10 @@ Em ambos os modos, verifique e atualize cada tarefa e respeite suas dependência
 Pesquisa é opcional quando a informação já é suficiente, exceto em rigorous.
 Validação parcial fornece feedback cedo e nunca encerra a spec.
 
+`sdd status ID` indica a próxima tarefa desbloqueada (`next_task`) e a próxima ação (`next_action`) pela
+aprovação e pelas dependências registradas. O comando orienta a retomada; revisão e encerramento ainda dependem
+dos resultados de verificação atuais. A validação parcial destaca quais critérios aguardam uma tarefa.
+
 ## 4. O limite de contexto
 
 O valor padrão é 48.000 bytes do pacote montado pelo comando context.
@@ -154,7 +159,8 @@ sdd context 001-exportar-dados --phase implement --inspect
 sdd context 001-exportar-dados --phase implement --task T01 --inspect
 ~~~
 
-A inspeção mostra tamanho, documentos contribuintes, se o pacote cabe e sugestões, sem incluir seus corpos.
+A inspeção mostra tamanho, referências incluídas e omitidas, e o que mudou desde a aprovação ou revisão do contexto.
+Ela informa o motivo da seleção ou omissão sem incluir o corpo dos documentos.
 A inspeção termina normalmente mesmo se o pacote exceder o orçamento; ela é diagnóstica.
 O orçamento é orientativo por padrão (`context.budget_mode: warn`, ou `--budget-mode warn`): o pacote completo é gerado
 com um aviso e `fits_budget: false`. Com `strict` (config ou `--budget-mode strict`), o pacote excedido termina com erro
@@ -177,9 +183,20 @@ sources:
 context:
   - path: docs/contratos.md
     section: Permissões de exportação
+  - path: docs/contratos.md
+    section: Formato do CSV
+    tasks: [T01]
+skills:
+  - name: export-ui
+    tasks: [T02]
 ~~~
 
-A fonte inteira continua disponível e é considerada na verificação de validade. Só a seção selecionada entra no pacote.
+`tasks` é opcional nas entradas de `context`, `sources`, `capabilities`, `decisions` (chave `path`) e `skills`
+(chave `name`). Use IDs do `TASK.md`. Sem `tasks`, a referência é comum à mudança; sem `--task`, o pacote
+considera todas as entradas pertinentes à fase. `sources` entra no pacote de pesquisa e planejamento; fica
+disponível sob demanda nas demais fases. Políticas obrigatórias e os limites em prosa da spec continuam no pacote.
+A verificação final continua considerando a fonte inteira; a detecção de mudanças de contexto compara a seção selecionada.
+Nos adaptadores, `/sdd-implement 001-exportar-dados T01` abre diretamente o pacote da tarefa.
 Um PRD extenso não deve gerar automaticamente uma única spec enorme.
 Também não se deve quebrar uma mudança atômica apenas para atingir um número arbitrário de linhas.
 
@@ -192,10 +209,43 @@ Se o pacote de contexto não couber, explique o diagnóstico e proponha o recort
 Preserve todas as regras relevantes e as referências ao documento original.
 ~~~
 
-Existe ainda um limite técnico de leitura de 2 MiB por arquivo no CLI. Fontes maiores precisam de um índice,
-divisão por assunto ou consulta direta por busca antes de formar os artefatos de trabalho.
+O CLI lê referências de até 64 MiB e mantém o limite de 2 MiB para os artefatos internos comuns.
 O front matter de cada Markdown também tem limite técnico de 64 KiB; mantenha metadados e planos enxutos.
 Nenhum desses controles consegue impedir que uma pessoa cole conteúdo excessivo diretamente no chat.
+
+### Quando uma referência mudou
+
+`sdd approve` registra as versões das referências declaradas na mudança e das instruções do workflow.
+`sdd check ID --phase implement` e `sdd context ID --task T01` avisam sobre divergências. Use `--inspect` para
+ver os arquivos ou seções afetados, inclusive as regras comuns e o procedimento da fase. Se o comportamento
+esperado mudou, ajuste a spec, revise o impacto e reautorize.
+Para uma correção editorial ou atualização já prevista no escopo vigente, inspecione sem `--task` e confirme
+a revisão de todas as referências da mudança de uma vez, sem alterar tarefas:
+
+~~~sh
+sdd context 001-exportar-dados --inspect
+sdd context 001-exportar-dados --acknowledge --by "Moisés" --reason "Corrigida a redação da mesma regra"
+~~~
+
+Uma aprovação antiga ou um clone sem o registro local pode mostrar `unrecorded` para o contexto ou só para as
+instruções. A revisão explícita estabelece uma base para comparações futuras, preservando o escopo e os resultados
+de verificação registrados.
+
+### Delegação e auditoria sob demanda
+
+Use `--record` para preparar o pacote de uma tarefa e registrar localmente o ID, a versão do escopo e os hashes das
+fontes entregues. O ID sai em `stderr` ou no campo `context_id` com `--json`. Peça ao subagente critérios atendidos,
+arquivos alterados, checagens executadas e limitações; confira o diff antes de integrar.
+
+~~~sh
+sdd context 001-exportar-dados --phase implement --task T01 --record
+sdd verify 001-exportar-dados --context-id ID_DO_CONTEXTO --reviewed-path src/export.js --by "Moisés"
+~~~
+
+Para vincular vários pacotes, repita `--context-id`. `--reviewed-path` e `--by` registram a declaração de quem
+revisou o diff e os caminhos conferidos; são opcionais. O recibo do `verify` vincula os pacotes ao resultado dos
+checks e indica se escopo, referências declaradas e instruções da fase correspondem aos do pacote. Os registros ficam
+no histórico local e são consultados sob demanda. Guardam metadados, não o corpo do pacote ou a transcrição do agente.
 
 ## 5. Onde ficam regras específicas, decisões e skills
 

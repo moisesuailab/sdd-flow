@@ -16,8 +16,8 @@ description: Navigate change planning, implementation, verification, and consoli
 
 Phases are logical responsibilities, not mandatory session boundaries. Continue in one session,
 use native delegation, or start a new session according to the harness and the task.
-Transfer a small, explicit context packet with sdd context; keep source links available.
-After compaction or a handoff, recover current scope, task state and evidence from the canonical files.
+For delegation, send one sdd context task packet and ask for criterion IDs, changed paths, checks and limitations.
+After compaction or a handoff, use status to recover the task and reload its packet before continuing.
 This methodology does not create an orchestrator or require multiagent support.
 
 ## Sources of truth
@@ -56,13 +56,13 @@ bulk-load the private area. Credential/runtime files remain excluded. Sharing ch
 
 ## Read only what this phase needs
 
-The context packet includes RULES, PROJECT and applicable POLICIES as its core, plus the current phase prompt.
+Start with the packet for a known change; it already includes RULES, PROJECT, applicable POLICIES and the phase prompt.
 Use --task to select the relevant requirements, acceptance and task rather than loading the entire plan.
 Research and plan add research findings and declared source references. QUALITY is selected for plan/validate/close.
 Load only selected current contracts, decisions, skills and explicit docs references; never bulk-load docs/ or old specs.
 The packet carries only selected skill metadata; discover additional skills on demand with sdd skills list.
 Do not save context packets as new documents or repeat entire artifacts in chat; report results and next actions concisely.
-Resume from SPEC/TASK, their dependencies and current validation. Replace short task Notes as blockers/next actions change;
+Use the packet for current scope and task state. Replace short task Notes as blockers/next actions change;
 they are observations, not requirements, completion or test evidence. Do not create STATE/PROGRESS/SUMMARY/checkpoint files for routine work.
 Existing STATE.md is preserved but not automatically loaded; consult it only if needed or explicitly referenced.
 Consult VALIDATION and USER_TESTS when reviewing results or performing pending checks. Technical receipts/history are
@@ -94,6 +94,6 @@ then record the revision, review impacted tasks and obtain authorization for the
 
 Manifest ID is stable; folders and visual numbers are mutable. Use rename, archive, restore and remove
 with --dry-run when reorganizing/discarding. Remove is recoverable unless --permanent is explicit.
-Use status for active specs, --all for archive/trash/retained records, and reconcile to inspect missing/moved content.
+Use status ID for the next task/action, --all for archive/trash/retained records, and reconcile for missing/moved content.
 Prefer current contracts for reusable knowledge, related for historical spec IDs, and historical: true only for optional
 source/context provenance. Missing unfinished prerequisites need investigation/revision; do not restart the consumer or invent success.

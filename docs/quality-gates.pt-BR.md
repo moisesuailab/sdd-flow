@@ -128,7 +128,10 @@ Cada execução preserva seu roteiro em .sdd/runs/ID/USER_TESTS.md; USER_TESTS.m
 | partial | Verificação parcial ou itens ainda sem evidência/handoff suficiente | Continuar implementação/registro; não declarar encerramento final |
 | failed | Falha obrigatória observada ou inputs alterados durante a execução | Corrigir/reavaliar e verificar novamente |
 
-Com limited, acceptance_verified é false; os itens continuam deferred/not_applicable.
+`acceptance_verified` só é verdadeiro após uma verificação integral aprovada. Na parcial, o check pode passar
+e o critério automatizado continuar pendente: isso acontece se houver tarefa aberta ligada ao critério ou ao
+requisito, ou se o critério não tiver tarefa vinculada enquanto ainda há trabalho aberto. Evidências manuais
+observadas e falhas obrigatórias continuam visíveis. Com `limited`, os itens continuam `deferred`/`not_applicable`.
 closure.validation, pending_verification e histórico preservam essas condições após arquivamento.
 Antes de fechar, o estado da mudança é implemented, distinto de verified.
 Consolide o comportamento implementado identificando o que ainda não foi observado no ambiente externo.

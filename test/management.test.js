@@ -12,7 +12,7 @@ const { verify, close, currentReceipt, evidenceTemplate } = require('../lib/veri
 const { context } = require('../lib/context');
 const { revise } = require('../lib/revisions');
 const { manage, reconcile } = require('../lib/management');
-const { fixture, editConfig, cli } = require('../test-support/project');
+const { fixture, editConfig, editMarkdown, cli } = require('../test-support/project');
 
 const author = { by: 'Reviewer', reason: 'Organize project knowledge.' };
 
@@ -268,6 +268,40 @@ test('status defaults to active specs, --all includes archives and recoverable r
   const result = JSON.parse(all.stdout);
   assert.equal(result.find(item => item.id === spec.id).location, 'archive');
   assert.equal(result.find(item => item.id === next.id).location, 'trash');
+});
+
+test('targeted status selects runnable work while respecting approval and dependencies', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const status = id => {
+    const response = cli(root, ['status', id, '--json']);
+    assert.equal(response.status, 0, response.stderr || response.stdout);
+    return JSON.parse(response.stdout)[0];
+  };
+  const taskFile = spec.relative + '/TASK.md';
+  editMarkdown(root, taskFile, ({ tasks }) => {
+    tasks[0].status = 'pending';
+    tasks.push(
+      { ...tasks[0], id: 'T02', title: 'Follow the prerequisite.', depends_on: ['T01'] },
+      { ...tasks[0], id: 'T03', title: 'Continue the current work.', status: 'in_progress' },
+    );
+  });
+  assert.equal(status(spec.id).next_action, 'review-scope');
+  approve(root, spec.id, 'Reviewer');
+  assert.equal(status(spec.id).next_task, 'T03');
+  editMarkdown(root, taskFile, ({ tasks }) => { tasks[2].status = 'done'; });
+  assert.equal(status(spec.id).next_task, 'T01');
+  editMarkdown(root, taskFile, ({ tasks }) => { tasks[0].status = 'done'; });
+  assert.equal(status(spec.id).next_task, 'T02');
+  editMarkdown(root, taskFile, ({ tasks }) => { tasks[1].status = 'done'; });
+  assert.equal(status(spec.id).next_task, null);
+  assert.equal(status(spec.id).next_action, 'verify');
+
+  const dependent = followup(root, spec, [spec.id]);
+  approve(root, dependent.id, 'Reviewer');
+  const blocked = status(dependent.id);
+  assert.equal(blocked.next_task, null);
+  assert.equal(blocked.next_action, 'resolve-dependencies');
+  assert.deepEqual(blocked.blocked_by, [spec.id]);
 });
 
 test('CLI supports management and read-only reconciliation diagnostics without requiring native harnesses', t => {

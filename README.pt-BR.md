@@ -202,7 +202,9 @@ flowchart TD
 sdd context 001-minha-mudanca --phase implement --task T01 --inspect
 ```
 
-A inspeção mostra o tamanho e os documentos contribuintes, sem emitir seus corpos. O orçamento padrão é **48.000 bytes**, configurável; não é uma contagem de tokens nem o limite total da conversa.
+A inspeção mostra as referências incluídas e omitidas, o tamanho e as mudanças desde a aprovação ou revisão explícita
+do contexto, sem emitir o corpo dos documentos. Use IDs de tarefas nas referências de `change.yaml` para limitar
+o pacote quando necessário. O orçamento configurável de **48.000 bytes UTF-8** independe da janela de tokens do modelo.
 
 Um pacote grande nunca é truncado silenciosamente. Por padrão (`context.budget_mode: warn`) ele é entregue completo, com um aviso; `strict` (ou `--budget-mode strict`) o recusa. Pacotes completos dependem da memória disponível e da capacidade do harness. O agente pode selecionar seções ou revisar referências; tamanho, por si só, não justifica separar uma spec.
 

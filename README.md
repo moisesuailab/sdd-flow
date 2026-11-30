@@ -202,8 +202,9 @@ flowchart TD
 sdd context 001-my-change --phase implement --task T01 --inspect
 ```
 
-Inspection reports sizes without emitting document bodies. The default budget is **48,000 UTF-8 bytes**,
-configurable. It is not a token count or the complete chat context window.
+Inspection reports included and omitted references, sizes, and changes since approval or explicit context review,
+without emitting document bodies. Use optional task IDs on references in `change.yaml` to narrow the packet.
+The configurable **48,000 UTF-8 byte** default is independent of the model's token window.
 
 An oversized packet is never silently truncated. By default (`context.budget_mode: warn`) it is returned in full
 with a warning; `strict` (or `--budget-mode strict`) refuses it instead. Full packets depend on available memory

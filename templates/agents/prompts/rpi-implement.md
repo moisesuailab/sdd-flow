@@ -9,9 +9,8 @@ description: Execute approved cohesive outcomes with bounded context.
 
 Run sdd check ID --phase implement. Resolve a missing/stale approval against the actual user authorization.
 Select a pending task whose dependencies are done; light changes may execute directly from acceptance.
-Load sdd context ID --phase implement --task T01 when a task exists.
-Selected skills are already in the packet. Use sdd skills list only when another recurring procedure is needed;
-load only applicable bodies. Do not rediscover or reload the entire catalog for every task.
+Use the current task packet or load it with sdd context ID --phase implement --task T01. Inspect drift before editing;
+revise the scope if behavior changed. Discover extra skills on demand.
 
 State the intended outcome. Implement the scoped behavior and tests together.
 Inspect existing code and read additional references when needed; record why additional context matters.

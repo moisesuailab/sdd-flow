@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const io = require('../lib/io');
 const project = require('../lib/project');
+const { context } = require('../lib/context');
 const { approve, check } = require('../lib/check');
 const lifecycle = require('../lib/verification');
 const { fixture, editMarkdown, editConfig, cli } = require('../test-support/project');
@@ -13,6 +14,7 @@ test('automated verification executes actual regression tests and closes with ar
   approve(root, spec.id, 'Reviewer');
   const receipt = await lifecycle.verify(root, spec.id);
   assert.equal(receipt.verdict, 'passed');
+  assert.equal(receipt.acceptance_verified, true);
   assert.equal(receipt.checks[0].exit_code, 0);
   assert.match(io.read(root, spec.relative + '/' + receipt.checks[0].log), /AC01 addition/);
   const closed = lifecycle.close(root, spec.id, { by: 'Reviewer', note: 'Local behavior; no lasting contract changed.', archive: true });
@@ -51,7 +53,63 @@ test('partial verification is allowed with pending tasks, but cannot close', asy
   assert.equal(check(root, spec.id, { final: true }).valid, false);
   const receipt = await lifecycle.verify(root, spec.id, { scope: 'partial' });
   assert.equal(receipt.verdict, 'partial');
+  assert.equal(receipt.checks[0].result, 'passed');
+  assert.equal(receipt.acceptance_verified, false);
+  assert.equal(receipt.criteria[0].result, 'not_run');
+  assert.deepEqual(receipt.criteria[0].pending_tasks, ['T01']);
   assert.throws(() => lifecycle.close(root, spec.id, { by: 'Reviewer', note: 'No lasting contract.' }), /unfinished/);
+});
+
+test('a shared check cannot pass open or unlinked acceptance during partial verification', async t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  editMarkdown(root, spec.relative + '/SPEC.md', ({ requirements, acceptance }) => {
+    requirements.push({ id: 'REQ02', description: 'Format the preview.' });
+    acceptance.push(
+      { id: 'AC02', description: 'Preview is formatted.', covers: ['REQ02'], method: 'automated', checks: ['unit'] },
+      { id: 'AC03', description: 'Separately review an addition boundary.', covers: ['REQ01'], method: 'automated', checks: ['unit'] },
+      { id: 'AC04', description: 'Preview preserves the agreed wording.', covers: ['REQ02'], method: 'inspection' },
+    );
+  });
+  editMarkdown(root, spec.relative + '/TASK.md', ({ tasks }) => {
+    tasks[0].covers = ['AC01'];
+    tasks.push({ ...tasks[0], id: 'T02', title: 'Format the preview.', status: 'in_progress', covers: ['REQ02'] });
+  });
+  approve(root, spec.id, 'Reviewer');
+  const evidence = lifecycle.evidenceTemplate(root, spec.id);
+  Object.assign(evidence.cases[0], { result: 'passed', by: 'Reviewer', at: new Date().toISOString(), notes: 'Inspected the wording.' });
+  io.writeJson(root, evidence.path, evidence);
+  const receipt = await lifecycle.verify(root, spec.id, { scope: 'partial', evidence: evidence.path });
+  assert.equal(receipt.checks[0].result, 'passed');
+  assert.equal(receipt.acceptance_verified, false);
+  assert.deepEqual(receipt.criteria.map(({ id, result, pending_tasks }) => [id, result, pending_tasks]), [
+    ['AC01', 'passed', undefined], ['AC02', 'not_run', ['T02']], ['AC03', 'not_run', []], ['AC04', 'passed', undefined],
+  ]);
+  const report = io.read(root, spec.relative + '/VALIDATION.md');
+  assert.match(report, /Acceptance fully verified:\*\* no/);
+  assert.match(report, /Waiting on tasks: AC02 \(T02\)\./);
+  assert.match(report, /\| AC02 \| automated \| pending \(T02\) \|/);
+  assert.match(report, /\| AC03 \| automated \| pending \(no linked task\) \|/);
+
+  const receiptFile = project.receiptFile(spec);
+  io.writeJson(root, receiptFile, { ...receipt, acceptance_verified: true });
+  assert.equal(context(root, spec.id, { task: 'T02' }).recorded_verification.acceptance_verified, false);
+  assert.equal(io.json(root, receiptFile).acceptance_verified, true);
+
+  io.write(root, 'arithmetic.js', 'exports.add = (a, b) => a - b;\n');
+  const failed = await lifecycle.verify(root, spec.id, { scope: 'partial' });
+  assert.equal(failed.checks[0].result, 'failed');
+  assert.equal(failed.verdict, 'failed');
+  assert.equal(failed.acceptance_verified, false);
+});
+
+test('light changes can pass their checks in partial feedback without claiming final acceptance', async t => {
+  const { root, spec } = fixture(t, { mode: 'light' });
+  approve(root, spec.id, 'Reviewer');
+  const partial = await lifecycle.verify(root, spec.id, { scope: 'partial' });
+  assert.equal(partial.criteria[0].result, 'passed');
+  assert.equal(partial.acceptance_verified, false);
+  const full = await lifecycle.verify(root, spec.id);
+  assert.equal(full.acceptance_verified, true);
 });
 
 test('manual and inspection evidence can genuinely pass and close without an automated framework', async t => {
@@ -115,12 +173,12 @@ test('check timeout records an actual failure instead of an unbounded verificati
   assert.equal(run.result, 'failed');
 });
 
-test('selected current capability contracts must record consolidation before closure', async t => {
+test('task-scoped capability contracts must still record consolidation before closure', async t => {
   const { root, spec } = fixture(t);
   io.write(root, 'agents/current/arithmetic.md', require('../lib/markdown').markdown({
     schema_version: 2, kind: 'capability', id: 'arithmetic', description: 'Arithmetic behavior.', status: 'active', changes: [],
   }, '# Arithmetic\n\nAdd finite numbers.'));
-  spec.change.capabilities = ['agents/current/arithmetic.md'];
+  spec.change.capabilities = [{ path: 'agents/current/arithmetic.md', tasks: ['T01'] }];
   project.writeChange(root, spec);
   approve(root, spec.id, 'Reviewer');
   await lifecycle.verify(root, spec.id);
@@ -140,4 +198,44 @@ test('reopening an archived change preserves history and requires a new verifica
   assert.equal(result.status, 0, result.stderr);
   assert.equal(project.loadSpec(root, spec.id).change.status, 'implementing');
   assert.throws(() => lifecycle.currentReceipt(root, project.loadSpec(root, spec.id)), /No verification/);
+});
+
+test('verification links local context receipts and distinguishes actual checks from declared diff review', async t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  io.write(root, 'domain.md', '# Domain\n\nCONTEXT_BODY_NOT_STORED');
+  spec.change.context = ['domain.md'];
+  project.writeChange(root, spec);
+  approve(root, spec.id, 'Reviewer');
+  const prepared = cli(root, ['context', spec.id, '--task', 'T01', '--record', '--json']);
+  assert.equal(prepared.status, 0, prepared.stdout || prepared.stderr);
+  const packet = JSON.parse(prepared.stdout);
+  const file = spec.relative + '/.sdd/history/context-' + packet.context_id + '.json';
+  const body = io.read(root, file);
+  const record = JSON.parse(body);
+  assert.equal(record.task, 'T01');
+  assert.equal(record.context_digest, io.hash(packet.content));
+  assert.ok(record.documents.some(entry => entry.path === 'domain.md' && entry.digest));
+  assert.match(packet.content, /CONTEXT_BODY_NOT_STORED/);
+  assert.doesNotMatch(body, /CONTEXT_BODY_NOT_STORED/);
+  assert.ok(!packet.content.includes(packet.context_id));
+
+  const checked = cli(root, ['verify', spec.id, '--context-id', packet.context_id,
+    '--reviewed-path', './arithmetic.js', '--by', 'Reviewer', '--json']);
+  assert.equal(checked.status, 0, checked.stdout || checked.stderr);
+  const receipt = JSON.parse(checked.stdout);
+  assert.equal(receipt.verdict, 'passed');
+  assert.deepEqual(receipt.context_audit.contexts, [{ context_id: packet.context_id, phase: 'implement',
+    task: 'T01', record_digest: io.hash(body), scope_matches: true, declared_sources_match: true, instructions_match: true }]);
+  assert.deepEqual(receipt.context_audit.diff_review, { by: 'Reviewer', paths: ['arithmetic.js'] });
+  assert.match(io.read(root, spec.relative + '/VALIDATION.md'), /Linked context packets: 1/);
+
+  io.write(root, 'domain.md', '# Domain\n\nA revised reference.');
+  io.write(root, 'agents/RULES.md', io.read(root, 'agents/RULES.md') + '\nOne revised workflow rule.\n');
+  const later = await lifecycle.verify(root, spec.id, { contextIds: [packet.context_id] });
+  assert.equal(later.context_audit.contexts[0].scope_matches, true);
+  assert.equal(later.context_audit.contexts[0].declared_sources_match, false);
+  assert.equal(later.context_audit.contexts[0].instructions_match, false);
+  assert.equal(later.context_audit.diff_review, undefined);
+  await assert.rejects(lifecycle.verify(root, spec.id, { contextIds: ['00000000-0000-0000-0000-000000000000'] }), /not found for this change/);
+  assert.equal(lifecycle.currentReceipt(root, project.loadSpec(root, spec.id)).run_id, later.run_id);
 });
