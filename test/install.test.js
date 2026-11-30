@@ -5,12 +5,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const io = require('../lib/io');
 const md = require('../lib/markdown');
 const project = require('../lib/project');
-const { install, doctor, migrate, migrateSkills } = require('../lib/install');
+const { block, install, doctor, migrate, migrateSkills } = require('../lib/install');
 const { harness, exportBundle } = require('../lib/adapters');
-const { fixture, editConfig } = require('../test-support/project');
+const { fixture, editConfig, cli } = require('../test-support/project');
 
 test('init preserves existing user instructions/config and repeated installation is idempotent', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-preserve-'));
@@ -43,6 +44,116 @@ test('updates preflight conflicts and only replace customized core with explicit
   const result = install(root, { update: true, replaceManaged: true });
   assert.match(io.read(root, result.backup + '/agents/RULES.md'), /CUSTOM RULE/);
   assert.equal(io.read(root, 'agents/RULES.md'), original);
+});
+
+test('updates preserve a customized AGENTS block when its inventory entry is missing', t => {
+  const { root } = fixture(t);
+  const inventoryPath = 'agents/.sdd/installed.json';
+  const inventory = io.json(root, inventoryPath);
+  const prefix = '# Team instructions\r\n\r\nReview the local integration.  \r\n\r\n';
+  const suffix = '\r\n# More team instructions\r\n';
+  const stockBlock = block(io.read(root, 'AGENTS.md')).content.replace(/\r?\n/g, '\r\n');
+  const stock = prefix + stockBlock + suffix;
+  const sdd = (args, status) => {
+    const result = cli(root, [...args, '--json']);
+    assert.equal(result.status, status, result.error?.message || result.stdout || result.stderr);
+    return JSON.parse(result.stdout);
+  };
+
+  fs.unlinkSync(io.resolve(root, inventoryPath));
+  io.write(root, 'AGENTS.md', stock);
+  const unchanged = sdd(['update', '--dry-run'], 0);
+  assert.equal(unchanged.files.find(file => file.path === 'AGENTS.md').action, 'unchanged');
+
+  const edited = stock.replace('<!-- sdd-flow:end -->', 'Keep the invoice invariant before changing shared code.\r\n<!-- sdd-flow:end -->');
+  io.write(root, 'AGENTS.md', edited);
+  const missingTemplate = 'agents/prompts/rpi-validate.md';
+  fs.unlinkSync(io.resolve(root, missingTemplate));
+  assert.deepEqual(sdd(['update', '--dry-run'], 1).conflicts, ['AGENTS.md']);
+  assert.match(sdd(['update'], 1).error, /AGENTS\.md/);
+  assert.equal(io.read(root, 'AGENTS.md'), edited);
+  assert.equal(io.exists(root, inventoryPath), false);
+  assert.equal(io.exists(root, missingTemplate), false);
+
+  delete inventory.files['AGENTS.md'];
+  io.writeJson(root, inventoryPath, inventory);
+  assert.deepEqual(sdd(['update', '--dry-run'], 1).conflicts, ['AGENTS.md']);
+  const replaced = sdd(['update', '--replace-managed'], 0);
+  assert.equal(io.read(root, replaced.backup + '/AGENTS.md'), edited);
+  assert.equal(io.read(root, 'AGENTS.md'), stock);
+});
+
+test('CLI upgrades older byte-hash inventories and keeps scope approval in clean LF and CRLF clones', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const checkouts = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-upgrade-'));
+  t.after(() => fs.rmSync(checkouts, { recursive: true, force: true }));
+  const inventoryPath = 'agents/.sdd/installed.json';
+  const adaptersPath = 'agents/.sdd/adapters.json';
+  const command = '.opencode/commands/sdd-implement.md';
+  const localInstructions = '# Team instructions\n\nKeep the integration invariant.  \n\n';
+  const oldEntry = '<!-- sdd-flow:start -->\nOld workflow entry point.\n<!-- sdd-flow:end -->\n';
+  io.write(root, '.gitattributes', '* text=auto\n');
+  io.write(root, 'AGENTS.md', localInstructions + oldEntry);
+  io.write(root, 'agents/RULES.md', '# Previous stock rules\r\n\r\nRead the plan first.\r\n');
+  const inventory = io.json(root, inventoryPath);
+  inventory.files['AGENTS.md'].hash = io.hash(block(oldEntry).content);
+  inventory.files['agents/RULES.md'].hash = io.hash(io.read(root, 'agents/RULES.md'));
+  io.writeJson(root, inventoryPath, inventory);
+  harness(root, 'opencode');
+  io.write(root, command, '# Previous stock implement command\r\n');
+  const adapters = io.json(root, adaptersPath);
+  for (const [file, record] of Object.entries(adapters.opencode)) record.hash = io.hash(io.read(root, file));
+  io.writeJson(root, adaptersPath, adapters);
+  // Prior approvals hashed the policy text as read, even when its two files used different endings.
+  const policy = io.read(root, 'agents/POLICIES.md').replace(/\r?\n/g, '\r\n');
+  io.write(root, 'agents/POLICIES.md', policy);
+  io.write(root, 'agents/QUALITY.md', io.normalizeLineEndings(io.read(root, 'agents/QUALITY.md')));
+  const approval = { by: 'Reviewer', at: new Date().toISOString(), digest: io.digest(project.scopeDocument(root, spec)) };
+  spec.change.approval = approval;
+  spec.change.status = 'implementing';
+  project.writeChange(root, spec);
+
+  const git = (cwd, args) => {
+    const result = spawnSync('git', ['-c', 'core.safecrlf=false', ...args], { cwd, encoding: 'utf8', timeout: 20000 });
+    assert.equal(result.status, 0, result.error?.message || result.stderr);
+    return result.stdout;
+  };
+  const sdd = (cwd, args, code = 0) => {
+    const result = cli(cwd, [...args, '--json']);
+    assert.equal(result.status, code, result.error?.message || result.stdout || result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  git(root, ['init', '-q', '--template=']);
+  git(root, ['-c', 'core.autocrlf=false', 'add', '.']);
+  git(root, ['-c', 'user.name=SDD Test', '-c', 'user.email=sdd-test@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=.git/no-hooks', 'commit', '-qm', 'Previous installation']);
+
+  for (const [label, eol] of [['lf', '\n'], ['crlf', '\r\n']]) {
+    const clone = path.join(checkouts, label);
+    git(checkouts, ['clone', '-q', '--local', '--no-hardlinks', '-c', 'core.eol=lf', '-c', 'core.autocrlf=' + (label === 'crlf'), root, clone]);
+    assert.equal(io.read(clone, 'agents/RULES.md').match(/\r?\n/)[0], eol);
+    const health = sdd(clone, ['doctor']);
+    assert.doesNotMatch(health.warnings.join('\n'), /local edits|rerun sdd harness/i);
+    const preview = sdd(clone, ['update', '--dry-run']);
+    assert.deepEqual(preview.conflicts, []);
+    assert.equal(preview.files.find(file => file.path === 'agents/RULES.md').action, 'update');
+    sdd(clone, ['harness', 'opencode', '--dry-run']);
+    assert.equal(git(clone, ['status', '--porcelain']), '');
+
+    sdd(clone, ['update']);
+    sdd(clone, ['harness', 'opencode']);
+    assert.ok(io.read(clone, 'AGENTS.md').startsWith(localInstructions.replace(/\n/g, eol)));
+    assert.equal(io.read(clone, command).match(/\r?\n/)[0], eol);
+    assert.equal(io.read(clone, 'agents/RULES.md').match(/\r?\n/)[0], eol);
+    assert.equal(sdd(clone, ['check', spec.id, '--phase', 'implement']).valid, true);
+    assert.equal(project.loadSpec(clone, spec.id).change.approval.digest, approval.digest);
+    assert.doesNotMatch(sdd(clone, ['doctor']).warnings.join('\n'), /local edits|rerun sdd harness/i);
+
+    io.write(clone, 'agents/RULES.md', io.read(clone, 'agents/RULES.md') + eol + 'Actual project edit.' + eol);
+    assert.deepEqual(sdd(clone, ['update', '--dry-run'], 1).conflicts, ['agents/RULES.md']);
+    io.write(clone, 'agents/POLICIES.md', io.read(clone, 'agents/POLICIES.md') + eol + 'Actual policy edit.' + eol);
+    assert.equal(sdd(clone, ['status', spec.id])[0].approval, 'missing-or-stale');
+  }
 });
 
 test('completed setup can be removed without doctor failure or updater resurrection', t => {
@@ -123,8 +234,12 @@ test('native adapters activate commands/skills without overwriting unrelated set
   assert.match(io.read(root, 'AGENTS.md'), /the refreshed packet for current workflow rules/);
   assert.match(io.read(root, 'CLAUDE.md'), /Existing Claude/);
   assert.equal(JSON.parse(io.read(root, '.claude/settings.json')).model, 'existing');
+  for (const file of ['CLAUDE.md', '.claude/commands/sdd-close.md']) {
+    io.write(root, file, io.read(root, file).replace(/\r?\n/g, '\r\n'));
+  }
   io.write(root, '.claude/commands/sdd-plan.md', 'Local customized wrapper.');
   const removed = harness(root, 'claude-code', { remove: true });
+  assert.ok(removed.removed.includes('.claude/commands/sdd-close.md'));
   assert.ok(removed.preserved.includes('.claude/commands/sdd-plan.md'));
   assert.equal(io.read(root, '.claude/commands/sdd-personal.md'), 'Keep my custom command.');
   assert.equal(io.read(root, '.claude/commands/sdd-plan.md'), 'Local customized wrapper.');
@@ -132,11 +247,32 @@ test('native adapters activate commands/skills without overwriting unrelated set
   assert.doesNotMatch(io.read(root, 'CLAUDE.md'), /sdd-flow:start/);
 });
 
-test('adapter conflicts prevent any partial writes', t => {
+test('removing an adapter restores the original entry point in LF and CRLF checkouts', t => {
+  for (const eol of ['\n', '\r\n']) {
+    const { root } = fixture(t);
+    const original = ['# Team notes', '', 'Our own rule.', ''].join(eol);
+    io.write(root, 'CLAUDE.md', original);
+    harness(root, 'claude-code');
+    assert.notEqual(io.read(root, 'CLAUDE.md'), original);
+    harness(root, 'claude-code', { remove: true });
+    assert.equal(io.read(root, 'CLAUDE.md'), original);
+  }
+});
+
+test('adapter refresh recognizes unchanged 1.3.3 commands but preflights custom commands', t => {
   const { root } = fixture(t);
+  const oldCommand = 'Read and follow `agents/prompts/rpi-research.md`.\r\n\r\nSpec: $ARGUMENTS\r\n';
+  const legacy = '.claude/commands/sdd-research.md';
+  io.write(root, legacy, oldCommand);
   io.write(root, '.claude/commands/sdd-validate.md', 'Unowned command.');
   assert.throws(() => harness(root, 'claude-code'), /preserved/);
+  assert.equal(io.read(root, legacy), oldCommand);
   assert.equal(io.exists(root, '.claude/commands/sdd-plan.md'), false);
+  fs.unlinkSync(io.resolve(root, '.claude/commands/sdd-validate.md'));
+  assert.ok(harness(root, 'claude-code', { dryRun: true }).files.includes(legacy));
+  assert.equal(io.read(root, legacy), oldCommand);
+  harness(root, 'claude-code');
+  assert.match(io.read(root, legacy), /^---\r\ndescription: Run the SDD research/);
 });
 
 test('exports use native layouts, licensing and references without a marketplace publication', t => {

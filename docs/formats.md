@@ -254,6 +254,8 @@ POLICIES.md contains mandatory project-specific constraints and is preserved by 
 Scope approval binds these policies, check commands and verification exclusions in addition to the plan.
 It also binds QUALITY.md and quality settings. Advisory checks cannot be the evidence for required acceptance.
 Context budgets are diagnostic settings and do not change scope approval by themselves.
+New approvals fingerprint policy text with LF endings. For older approvals recorded with mixed LF/CRLF,
+the matching local snapshot can prove equivalence after a checkout changes the endings.
 
 Each approval retains a normative snapshot in .sdd/history/approval-*.json. Editing a rule or policy
 does not rewrite that prior snapshot. Use sdd revise ID --by NAME --reason TEXT --dry-run to inspect
@@ -263,6 +265,8 @@ Dependent tasks are reopened transitively. The agent must still review semantic 
 
 New readable specs retain .sdd/runs/RUN_ID/receipt.json; .sdd/verification.json is the local current view. Output logs are opt-in (privacy.store_logs), heuristically redacted and local-only. Old root-level paths remain supported for unconverted specs.
 These historical records are not loaded automatically into context.
+For an unreadable current receipt, preserve the damaged file and use `VALIDATION.md` and local run history
+to confirm which archived receipt to restore. Restore the copy from the same run, then run verification again.
 
 ## Privacy and clones
 

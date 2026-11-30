@@ -42,6 +42,9 @@ const HELP = [
   'sdd harness <claude-code|opencode> [--remove] [--dry-run]',
   'sdd export <claude-code|opencode|agent-skills> --out <new-directory>',
   '',
+  'Starting or adopting a project? Run sdd init in its root, complete agents/PROJECT.md, then run sdd doctor.',
+  'Upgrading an installed workflow? Review sdd update --dry-run before running sdd update.',
+  '',
   'All commands accept --json. Paths are relative to the project root.',
   'Verification commands run with your account permissions. Use isolated test environments.',
   'Approval records user authorization; it does not grant tool permissions.',
@@ -113,9 +116,13 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
         }
         if (values.harness) result.adapter = adapters.harness(root, values.harness);
         if (values.docs) result.documents = require('../lib/documents').scaffold(root);
-        result.next = existed
-          ? 'Existing project configuration was preserved. Run sdd doctor and review any reported maintenance needs; no new setup is required.'
-          : 'Complete agents/PROJECT.md, documentation language and checks in agents/config.yaml using agents/SETUP.md; then run sdd doctor.';
+        if (!existed) {
+          result.next = 'Fill in agents/PROJECT.md with a short project map. Use agents/SETUP.md to configure any project rules and checks, then run sdd doctor.';
+        } else if (!io.exists(root, 'agents/SETUP.md')) {
+          result.next = 'Existing project configuration was preserved; no new setup is required. Run sdd doctor to check for maintenance needs.';
+        } else {
+          result.next = 'Existing project configuration was preserved. Run sdd doctor to check project setup.';
+        }
         return result;
       }
       case 'docs': return require('../lib/documents').scaffold(root, { types: values.types, dryRun: values['dry-run'] });
@@ -220,7 +227,11 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
         return installation.doctor(root, { onProgress });
       }
       case 'privacy': return require('../lib/privacy').scan(root, { staged: values.staged });
-      case 'update': return installation.install(root, { update: true, dryRun: values['dry-run'], replaceManaged: values['replace-managed'] });
+      case 'update': {
+        const result = installation.install(root, { update: true, dryRun: values['dry-run'], replaceManaged: values['replace-managed'] });
+        if (!result.dry_run) result.next = 'Refresh any installed adapter with sdd harness <name>, run sdd doctor, then use sdd status ID to resume an active change.';
+        return result;
+      }
       case 'migrate': return installation.migrate(root, first, { dryRun: values['dry-run'], readable: values.readable });
       case 'harness': return adapters.harness(root, first, { remove: values.remove, dryRun: values['dry-run'] });
       case 'export': return adapters.exportBundle(root, first, values.out);

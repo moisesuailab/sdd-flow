@@ -1,6 +1,6 @@
 # Guia de uso do sdd-flow
 
-Este guia acompanha a versão 3.0: specs novas em Markdown legível e registros técnicos locais.
+Na linha 3, specs novas usam Markdown legível e registros técnicos locais.
 O CLI requer Node.js 22+, enquanto
 a aplicação pode usar outra linguagem. Specs 2.x continuam legíveis; não há conversão automática.
 Consulte [formato legível](readable-specs.pt-BR.md) e [privacidade](privacy.pt-BR.md).
@@ -16,7 +16,8 @@ O padrão auto acompanha o idioma do usuário até a escolha da equipe ser regis
 
 Para qualidade, TDD/BDD e testes sem ambiente real, leia quality-gates.pt-BR.md.
 QUALITY.md é do projeto e só entra automaticamente em plan/validate/close.
-Checks required falhos bloqueiam aprovação; advisory geram avisos. External não executa sem --run-external.
+No `verify`, falhas em checks `required` impedem a verificação aprovada; checks `advisory` geram avisos.
+Checks `external` só são executados com `--run-external`.
 A ausência de ambiente pode gerar handoff seguro e conclusão limited, com pendências explícitas.
 Isso permite concluir implementação sem afirmar funcionamento externo ou autorizar publicação.
 
@@ -36,7 +37,7 @@ e não concede permissões nativas às ferramentas. Seus procedimentos orientam 
 | Projeto novo com objetivo pequeno | Configurar o mínimo conhecido e planejar uma primeira entrega verificável |
 | Projeto novo com PRD extenso | Preservar o PRD, mapear capacidades e propor specs coesas com dependências |
 | Aplicação existente sem sdd-flow | Inspecionar código/configurações/testes e registrar uma baseline observada |
-| Aplicação usando sdd-flow 1.x | Atualizar o núcleo com prévia e migrar os artefatos antigos conservadoramente |
+| Aplicação já usando sdd-flow | Atualizar com prévia e atualizar adaptadores quando usados; na 1.x, migrar specs sob demanda |
 | Correção pequena | Modo light; tarefas e pesquisa podem ser dispensadas |
 | Funcionalidade delimitada | Modo standard, com tarefas por resultado |
 | Mudança ampla ou sensível | Modo rigorous, pesquisa e revisão de impacto explícitas |
@@ -58,7 +59,6 @@ referencie um trecho UTF-8 revisado quando necessário, ligado ao documento de o
 ~~~sh
 sdd init --harness claude-code
 # ou: sdd init --harness opencode
-sdd doctor
 ~~~
 
 Peça ao agente:
@@ -74,6 +74,9 @@ Cria skills específicas quando há orientação concreta e útil, apoiada em fa
 
 ### Projeto em desenvolvimento
 
+Rode `sdd init` na raiz. O CLI acrescenta sua seção ao `AGENTS.md` e preserva um `QUICKSTART.md`
+já usado pela aplicação. Se você já usa o workflow, siga a seção de atualização.
+
 ~~~text
 Leia agents/SETUP.md e adote este projeto existente.
 Inspecione a arquitetura e os testes reais. Registre fatos observados e incertezas.
@@ -88,6 +91,19 @@ Quando esses materiais respondem à questão, o usuário não precisa explicar n
 Se código e documentação discordarem, registre comportamento observado e intenção declarada separadamente;
 o código existente também pode conter um bug. Testes de baseline só devem rodar após conferir ambiente e efeitos.
 A partir daí, cada mudança nova segue o mesmo ciclo de uma aplicação iniciada com o framework.
+
+### Usar diretamente pelo terminal
+
+O mesmo `sdd init` funciona em uma pasta vazia e em um projeto com código. Preencha `agents/PROJECT.md`,
+configure os checks que realmente existem em `agents/config.yaml` e rode `sdd doctor`. Para uma mudança
+pequena, `sdd new "Primeira mudança" --mode light` cria a spec sem exigir pesquisa ou plano de tarefas.
+Preencha as seções de requisitos e aceitação já presentes no `SPEC.md` conforme os [exemplos de formato](formats.md).
+
+Com o ID retornado por `new`, use `sdd check ID` para validar o plano e `sdd approve ID --by "Seu nome"`
+depois de revisá-lo. Implemente e rode `sdd verify ID`. Sem suíte automatizada, um critério manual ou de
+inspeção pode ser verificado com `sdd evidence ID`: execute o cenário, preencha o arquivo indicado e rode
+`sdd verify ID --evidence CAMINHO`. Para encerrar, use `sdd close ID --by "Seu nome"`; inclua `--note` se nenhum
+contrato de capacidade foi selecionado. `--archive` move a spec encerrada para o histórico.
 
 ### Análise de impacto e regressões
 
@@ -342,6 +358,12 @@ Reconcile diagnostica referências ausentes e sincroniza apenas o inventário ob
 | current/ e decisions/ | Conhecimento vigente consolidado e justificativas |
 | archive/ | Mudanças encerradas |
 
+Se `sdd status ID` indicar `recover-verification`, preserve uma cópia do recibo ilegível e consulte
+a execução indicada por `VALIDATION.md`. Confirme a execução no histórico local e restaure o `receipt.json`
+daquela mesma execução no caminho indicado pelo CLI. Depois rode `sdd verify ID` novamente. Se faltar a cópia
+correspondente, procure-a no backup do projeto. `sdd context ID --inspect` continua disponível para diagnosticar
+o contexto enquanto o recibo é recuperado.
+
 Retome por SPEC/TASK e resultados atuais. Não crie documentos paralelos de progresso, resumo ou checkpoint
 para o fluxo habitual. STATE.md antigo é preservado, mas não é carregado automaticamente; consulte se houver
 informações únicas necessárias. Notas não alteram escopo, concluem tarefas ou substituem evidências.
@@ -353,22 +375,35 @@ O digest detecta mudança de inputs; não autentica a identidade de um revisor n
 
 ## 8. Instalar uma versão nova do framework
 
-Publicar no npm e atualizar arquivos copiados nos aplicativos são operações diferentes.
-Para instalar a 2.x publicada (use `sdd-flow@next` se `latest` ainda aponta para a 1.x):
+Atualize o CLI pela versão estável do npm. Depois atualize o workflow em cada aplicativo, a partir da raiz:
 
 ~~~sh
-npm install -g sdd-flow
+npm install -g sdd-flow@latest
 sdd --version
 cd /caminho/do/aplicativo
 sdd update --dry-run
+# Revise a prévia antes de aplicar.
 sdd update
-sdd doctor
+# Só se usa o adaptador correspondente (ou troque por opencode):
+sdd harness claude-code --dry-run
 sdd harness claude-code
+sdd doctor
 ~~~
 
-Siga migration.md para specs 1.x. Personalizações de arquivos centrais produzem conflito e são preservadas;
-só use --replace-managed após revisar a prévia e transferir regras do projeto para seus locais apropriados.
-As skills e specs do projeto permanecem sob seu controle.
+Siga o [guia de migração](migration.md) para specs 1.x. Personalizações de arquivos centrais produzem
+conflito e são preservadas. Um bloco desconhecido em `AGENTS.md` também é preservado quando falta o inventário.
+Use `--replace-managed` após revisar a prévia e acomodar as regras do projeto.
+
+Novas aprovações tratam LF e CRLF como equivalentes nas políticas, mesmo quando os dois aparecem no mesmo
+arquivo. Para uma aprovação antiga que já misturava os dois estilos, o CLI pode usar a cópia original do escopo
+no histórico local. Se esse registro faltar e o CLI pedir nova aprovação, revise o escopo e registre a autorização
+com `sdd approve ID --by "Seu nome"`; `approve` preserva os estados das tarefas.
+
+Para retomar uma mudança, rode `sdd status ID`. `next_action: verify` pede uma verificação quando o recibo
+está ausente ou ficou obsoleto; `review-verification` indica um recibo vigente para revisão. Atualizar
+apenas o CLI mantém o recibo quando os inputs são os mesmos. Se a atualização de templates ou de
+adaptadores modificar arquivos cobertos pelo recibo, rode `sdd verify ID` de novo; a aprovação continua
+válida se o escopo e as políticas permanecerem iguais.
 
 ## Formato e privacidade em 3.0
 

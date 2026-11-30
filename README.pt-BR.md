@@ -53,8 +53,6 @@ O framework serve tanto para **projetos novos** quanto para **aplicações em de
 
 ## Comece em 3 passos
 
-> **Versão deste README: 2.1.** A gestão flexível de specs é nova nesta versão. Confira a versão com `sdd --version`.
-
 ### 1. Instale o CLI
 
 Com Node.js 22+:
@@ -92,6 +90,9 @@ cd /caminho/do/seu-projeto
 sdd init
 ```
 
+Use `init` numa pasta vazia ou na raiz de um projeto em andamento. O comando adiciona o workflow e
+preserva o código e as instruções da equipe. Já usa sdd-flow? [Atualize a instalação existente](#reinstalar-ou-atualizar-sem-começar-de-novo).
+
 Usa Claude Code ou OpenCode? Você pode instalar seus pontos de entrada:
 
 ```sh
@@ -101,9 +102,15 @@ sdd harness claude-code
 
 Em outros ambientes, indique ao agente o `AGENTS.md` do projeto. O núcleo usa arquivos e comandos, sem exigir um adaptador específico.
 
-### 3. Use seus prompts habituais
+### 3. Configure e comece a primeira mudança
 
-Para configurar o projeto:
+**Só pelo CLI?** Preencha `agents/PROJECT.md` com um mapa curto do projeto, usando `agents/SETUP.md`
+como guia. Registre em `agents/config.yaml` os comandos de teste que já existem e rode `sdd doctor`.
+Para uma primeira mudança pequena, rode `sdd new "Minha mudança" --mode light` e preencha o `SPEC.md`
+gerado, usando as seções de requisitos e aceitação que já vêm no arquivo. Veja o
+[formato com exemplos](docs/formats.md) e os comandos de aprovação e verificação abaixo.
+
+**Com um agente?** Comece com:
 
 ```text
 Leia e siga as instruções do arquivo agents/SETUP.md para configurar o workflow.
@@ -332,7 +339,7 @@ Metadados estruturados usam YAML; não há dependência de números fixos de lin
 <details>
 <summary>Comandos essenciais para uma mudança</summary>
 
-Exemplo com ID ilustrativo; o agente precisa preencher o plano entre os comandos:
+Use o ID que `sdd new` retornar. Preencha o plano diretamente ou com um agente:
 
 ```sh
 sdd new minha-mudanca --mode standard
@@ -343,11 +350,12 @@ sdd check 001-minha-mudanca
 # Registrar somente a autorização realmente concedida:
 sdd approve 001-minha-mudanca --by "Responsável"
 
+sdd status 001-minha-mudanca
 sdd context 001-minha-mudanca --phase implement --task T01
-# Implementar, verificar e atualizar as tarefas.
-# Consolidar os contratos vigentes antes da verificação final.
+# Implementar, verificar, atualizar as tarefas e consolidar os contratos selecionados.
 sdd verify 001-minha-mudanca
-sdd close 001-minha-mudanca --by "Responsável" --archive
+# Quando não há contrato de capacidade separado a atualizar:
+sdd close 001-minha-mudanca --by "Responsável" --note "Sem alteração em contrato de capacidade separado." --archive
 ```
 
 O fechamento exige consolidação das capacidades selecionadas ou `--note` explicando por que não há atualização duradoura. Evidências manuais e limitações externas usam os argumentos específicos de verificação.
@@ -376,6 +384,7 @@ Antes de atualizar, preserve o estado atual em commit ou backup. Instale a vers�
 — pelo npm ou, para testes, pelo código-fonte — e, dentro da aplicação, execute:
 
 ```sh
+npm install -g sdd-flow@latest
 sdd --version
 sdd update --dry-run
 # Revise a prévia e resolva os conflitos antes de aplicar.
@@ -383,8 +392,10 @@ sdd update
 sdd doctor
 ```
 
-Se usa adaptador, atualize seus pontos de entrada com `sdd harness claude-code` ou `sdd harness opencode`.
-Configurações nativas não são sobrescritas; permissões e hooks antigos exigem revisão própria.
+Se usa adaptador, atualize seus pontos de entrada com `sdd harness claude-code` ou `sdd harness opencode`;
+use `--dry-run` para conferir a prévia. Antes de retomar uma mudança, rode `sdd status ID`.
+Se a atualização dos arquivos copiados alterou inputs do recibo, `next_action: verify` orienta a verificar
+de novo. Atualizar apenas o CLI preserva um recibo vigente quando os inputs continuam iguais.
 
 <details>
 <summary>Migrar da 1.x ou tratar um conflito</summary>
@@ -407,8 +418,6 @@ Arquivos centrais personalizados geram conflito e interrompem a aplicação das 
 Transfira particularidades para políticas, contratos ou skills antes de decidir substituir o núcleo.
 `--replace-managed` é uma opção explícita após revisão; conteúdos substituídos recebem backups.
 
-Essa proteção descreve o instalador 2.x. Não use um instalador 1.x para fazer downgrade nem
-presuma compatibilidade automática com versões futuras.
 Veja o [guia de migração](docs/migration.md).
 
 </details>

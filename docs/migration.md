@@ -50,6 +50,7 @@ The updater recognizes unchanged templates from the 1.3.3 baseline.
 It preserves project-owned PROJECT.md, POLICIES.md, config.yaml and the historical DECISIONS.md.
 The root entry point is a managed block; existing custom content outside that block is preserved.
 Custom or unowned core files produce a conflict and no planned template writes are applied.
+If the installation inventory is missing, a differing managed block in `AGENTS.md` also produces a conflict.
 Review them before using sdd update --replace-managed. Replaced contents are backed up under agents/.sdd/backups/.
 
 Do not use replacement as an automatic resolution for project-specific requirements.
@@ -99,6 +100,7 @@ No permission settings are changed. Existing 1.x active hooks/settings are not s
 Review old .claude/settings.json, opencode.json(c) and agents/harness references manually.
 Remove obsolete blocks only after confirming which parts belong to the old workflow.
 
+The refresh recognizes installed commands that match the original 1.3.3 templates.
 Existing adapter files with local/unowned edits are preserved and reported.
 Removal deletes only files whose current content matches the recorded ownership hash.
 Update installed wrappers by rerunning the corresponding harness command after a core upgrade.

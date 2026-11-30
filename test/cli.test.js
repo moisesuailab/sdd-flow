@@ -96,6 +96,62 @@ test('CLI partial verification exits 2 and reports pending manual evidence hones
   assert.equal(JSON.parse(result.stdout).criteria[0].result, 'not_run');
 });
 
+test('targeted status requests verification when a previously verified change has a missing or stale receipt', t => {
+  const { root, spec } = fixture(t, { mode: 'light', format: 'markdown' });
+  const run = args => {
+    const result = cli(root, [...args, '--json']);
+    assert.equal(result.status, 0, result.error?.message || result.stdout || result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const nextAction = () => run(['status', spec.id])[0].next_action;
+  run(['approve', spec.id, '--by', 'Reviewer']);
+  const receipt = run(['verify', spec.id]);
+  assert.equal(receipt.verdict, 'passed');
+  assert.equal(nextAction(), 'review-verification');
+  io.write(root, 'arithmetic.js', io.read(root, 'arithmetic.js') + '\n// Implementation edited after verification.\n');
+  assert.equal(nextAction(), 'verify');
+  fs.unlinkSync(io.resolve(root, spec.relative + '/.sdd/verification.json'));
+  assert.equal(nextAction(), 'verify');
+});
+
+test('an unreadable receipt leaves context available and points to the history without modifying evidence', t => {
+  const { root, spec } = fixture(t, { mode: 'light', format: 'markdown' });
+  const run = (args, status = 0) => {
+    const result = cli(root, [...args, '--json']);
+    assert.equal(result.status, status, result.error?.message || result.stdout || result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  run(['approve', spec.id, '--by', 'Reviewer']);
+  const receipt = run(['verify', spec.id]);
+  const file = spec.relative + '/.sdd/verification.json';
+  const archive = spec.relative + '/.sdd/runs/' + receipt.run_id + '/receipt.json';
+  const intact = io.read(root, archive);
+  const damaged = '{"broken":"UNREADABLE_RECEIPT_PAYLOAD';
+  io.write(root, file, damaged);
+  const status = run(['status', spec.id])[0];
+  assert.equal(status.next_action, 'recover-verification');
+  assert.ok(status.verification_issue.includes(file));
+  assert.ok(status.verification_issue.includes(spec.relative + '/.sdd/runs/<run-id>/receipt.json'));
+  const context = run(['context', spec.id]);
+  assert.equal(context.recorded_verification, null);
+  assert.ok(context.warnings.includes(status.verification_issue));
+  assert.doesNotMatch(context.content, /UNREADABLE_RECEIPT_PAYLOAD/);
+  assert.ok(run(['context', spec.id, '--inspect']).warnings.includes(status.verification_issue));
+  assert.deepEqual(run(['verify', spec.id], 1), {
+    code: 'INVALID_VERIFICATION_RECEIPT', error: status.verification_issue,
+  });
+  const close = ['close', spec.id, '--by', 'Reviewer', '--note', 'No separate contract.'];
+  assert.equal(run(close, 1).code, 'INVALID_VERIFICATION_RECEIPT');
+  assert.equal(io.read(root, file), damaged);
+  assert.equal(io.read(root, archive), intact);
+
+  io.write(root, file, intact);
+  const rerun = run(['verify', spec.id]);
+  assert.equal(rerun.verdict, 'passed');
+  assert.notEqual(rerun.run_id, receipt.run_id);
+  assert.equal(run(close).closure.run_id, rerun.run_id);
+});
+
 test('published tarball contains a runnable CLI, maintained parser and native exports', { timeout: 60000 }, t => {
   const repository = path.join(__dirname, '..');
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-package-'));
@@ -152,8 +208,11 @@ test('published tarball contains a runnable CLI, maintained parser and native ex
   const installed = path.join(consumer, 'node_modules', 'sdd-flow', 'bin', 'cli.js');
   const workspace = path.join(temporary, 'project with spaces');
   fs.mkdirSync(workspace);
+  const projectQuickstart = '# How to run the existing application.\r\n';
+  fs.writeFileSync(path.join(workspace, 'QUICKSTART.md'), projectQuickstart);
   const initialized = spawnSync(process.execPath, [installed, 'init', '--harness', 'claude-code', '--json'], { cwd: workspace, encoding: 'utf8' });
-  assert.equal(initialized.status, 0, initialized.stderr);
+  assert.equal(initialized.status, 0, initialized.stderr || initialized.stdout);
+  assert.equal(fs.readFileSync(path.join(workspace, 'QUICKSTART.md'), 'utf8'), projectQuickstart);
   assert.ok(fs.existsSync(path.join(workspace, '.claude/skills/sdd-flow/SKILL.md')));
   assert.ok(fs.existsSync(path.join(workspace, 'agents/.gitignore')));
   assert.match(fs.readFileSync(path.join(workspace, 'agents/.gitignore'), 'utf8'), /\/\.sdd\/backups\//);
@@ -165,8 +224,9 @@ test('published tarball contains a runnable CLI, maintained parser and native ex
   assert.equal(ignoredPrivate.status, 0, ignoredPrivate.stderr);
   fs.writeFileSync(path.join(consumer, 'node_modules/sdd-flow/templates/agents/.gitignore'), '/.sdd/backups/\n');
   fs.writeFileSync(path.join(workspace, 'agents/.gitignore'), '# Team rules\n/custom/\n');
-  const updated = spawnSync(process.execPath, [installed, 'update', '--json'], { cwd: workspace, encoding: 'utf8' });
+  const updated = spawnSync(process.execPath, [installed, 'update', '--replace-managed', '--json'], { cwd: workspace, encoding: 'utf8' });
   assert.equal(updated.status, 0, updated.stderr);
+  assert.equal(fs.readFileSync(path.join(workspace, 'QUICKSTART.md'), 'utf8'), projectQuickstart);
   const merged = fs.readFileSync(path.join(workspace, 'agents/.gitignore'), 'utf8');
   assert.match(merged, /\/custom\//);
   assert.match(merged, /\/specs\/\*\/\.sdd\//);

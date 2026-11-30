@@ -53,8 +53,6 @@ Use the method for **new projects** or **existing applications**, with any appli
 
 ## Get started in 3 steps
 
-> **This README describes 2.1.** Flexible spec management is new in this release. Confirm your CLI with `sdd --version`.
-
 ### 1. Install the CLI
 
 With Node.js 22+:
@@ -92,6 +90,9 @@ cd /path/to/your-project
 sdd init
 ```
 
+Use `init` in an empty directory or at the root of an existing project. It adds the workflow files and
+keeps existing application code and team instructions. Already using sdd-flow? [Update the installed workflow](#reinstall-or-upgrade-without-starting-over).
+
 Optional native entry points:
 
 ```sh
@@ -101,9 +102,15 @@ sdd harness claude-code
 
 For other environments, direct the agent to the project's `AGENTS.md`. The core uses files and commands; a native adapter is optional.
 
-### 3. Keep using short prompts
+### 3. Set up the workflow and start a change
 
-For initial setup:
+**Using the CLI directly?** Fill in `agents/PROJECT.md` with a short project map, using `agents/SETUP.md`
+as a guide. Add your actual test commands to `agents/config.yaml` if available, then run `sdd doctor`.
+For a small first change, run `sdd new "My change" --mode light` and fill in the generated `SPEC.md`.
+Use the requirements and acceptance headings already in the file. See the [spec format and examples](docs/formats.md)
+and the commands below for approval and verification.
+
+**Using an agent?** Start with:
 
 ```text
 Read and follow agents/SETUP.md to configure the workflow.
@@ -344,7 +351,7 @@ they do not replace user authorization.
 <details>
 <summary>Essential change commands</summary>
 
-Use the actual ID and complete the plan between commands:
+Use the ID printed by `sdd new`. Fill in the plan yourself or with an agent:
 
 ```sh
 sdd new my-change --mode standard
@@ -355,11 +362,12 @@ sdd check 001-my-change
 # Record only authorization actually given:
 sdd approve 001-my-change --by "Reviewer"
 
+sdd status 001-my-change
 sdd context 001-my-change --phase implement --task T01
-# Implement, check and update tasks.
-# Consolidate current contracts before final verification.
+# Implement, check and update tasks. Consolidate any selected contracts.
 sdd verify 001-my-change
-sdd close 001-my-change --by "Reviewer" --archive
+# If no separate capability contract was affected:
+sdd close 001-my-change --by "Reviewer" --note "No separate capability contract changed." --archive
 ```
 
 Closure requires consolidation of selected capabilities, or `--note` explaining why no lasting update is needed.
@@ -371,7 +379,7 @@ Manual evidence and external limitations use the corresponding verification argu
 
 ## Reinstall or upgrade without starting over
 
-The 2.x installer distinguishes project-owned files from managed workflow files.
+The installer distinguishes project-owned files from managed workflow files.
 
 | Situation | Expected behavior |
 |---|---|
@@ -389,6 +397,7 @@ Preserve your current work in a commit or backup. Install the desired CLI versio
 (or from the source checkout when testing). Inside the application:
 
 ```sh
+npm install -g sdd-flow@latest
 sdd --version
 sdd update --dry-run
 # Review the plan and resolve conflicts before applying.
@@ -396,8 +405,10 @@ sdd update
 sdd doctor
 ```
 
-Refresh native entry points with `sdd harness claude-code` or `sdd harness opencode` when used.
-Native settings are not overwritten; old permissions/hooks require their own review.
+If you use a native adapter, refresh it with `sdd harness claude-code` or `sdd harness opencode`;
+use `--dry-run` to preview it. Run `sdd status ID` before resuming an active change.
+If copied workflow files changed inputs covered by a receipt, `next_action: verify` tells you to run
+verification again. A CLI-only upgrade keeps a current receipt when its inputs are unchanged.
 
 <details>
 <summary>Migrating from 1.x or handling a conflict</summary>
@@ -420,8 +431,6 @@ Customized core files cause a conflict before planned core writes are applied.
 Move project-specific rules into policies, contracts or skills before deciding to replace core files.
 `--replace-managed` is explicit and should follow review; replaced content is backed up.
 
-These protections describe the 2.x installer. Do not use a 1.x installer to downgrade
-or assume automatic compatibility with future versions.
 Read the [migration guide](docs/migration.md).
 
 </details>

@@ -131,7 +131,14 @@ test('executed external failures and failed manual observations stay failed even
   editConfig(first.root, cfg => { cfg.checks[1].command = 'node -e "process.exit(9)"'; });
   approve(first.root, first.spec.id, 'Reviewer');
   const plan = transfer(first.root, first.spec);
-  assert.equal((await verify(first.root, first.spec.id, { handoff: plan.path, runExternal: true })).verdict, 'failed');
+  const failed = await verify(first.root, first.spec.id, { handoff: plan.path, runExternal: true });
+  assert.equal(failed.verdict, 'failed');
+  const firstFile = project.receiptFile(first.spec);
+  const damage = { ...failed, checks: null };
+  io.writeJson(first.root, firstFile, damage);
+  await assert.rejects(verify(first.root, first.spec.id, { handoff: plan.path }), { code: 'INVALID_VERIFICATION_RECEIPT' });
+  assert.deepEqual(io.json(first.root, firstFile), damage);
+  io.write(first.root, firstFile, io.read(first.root, first.spec.relative + '/runs/' + failed.run_id + '/receipt.json'));
   assert.equal((await verify(first.root, first.spec.id, { handoff: plan.path })).verdict, 'failed', 'An observed failure cannot disappear when external execution is skipped');
   const second = externalManual(t, { mode: 'light' });
   approve(second.root, second.spec.id, 'Reviewer');

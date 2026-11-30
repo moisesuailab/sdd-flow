@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.1 — 2026-11-30
+
+- Updates and native adapters recognize managed text across LF and CRLF checkouts. An unrecognized `AGENTS.md` block remains a conflict when its installation inventory is missing.
+- New scope approvals normalize project policy line endings, including mixed LF/CRLF. Older approvals with mixed endings can use their matching local snapshot after a checkout changes those endings.
+- Adapter refresh recognizes unchanged native commands installed by 1.3.3, preserving custom commands and settings.
+- `sdd status ID` recommends `verify` for missing or stale receipts and `recover-verification` for unreadable receipts. Context remains available with recovery guidance; `verify` and `close` identify the damaged file and its run history.
+- `sdd init` preserves a project's existing `QUICKSTART.md`. CLI help and the guides now cover setup and upgrades directly from the terminal, including when to verify again.
+
 ## 3.2.0 — 2026-11-30
 
 - Context drift (advisory): `sdd approve` now fingerprints the references declared in `change.yaml` (by section when one is selected) and the workflow instructions. `sdd check ID --phase implement` and `sdd context` warn when they change, `sdd context ID --inspect` lists included and omitted references with the reason and what changed, and `sdd context ID --acknowledge --by NAME --reason TEXT` records a reviewed baseline without touching the approved scope. Specs approved before 3.2.0 report `unrecorded` and produce no warnings. For specs approved from 3.2.0 on, a later `sdd update` that changes managed prompts or rules is reported as drift until it is reviewed or acknowledged.
