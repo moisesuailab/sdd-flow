@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.3 — 2026-12-02
+
+- At each phase transition in an ongoing conversation, agents recommend a new session and wait for the user's choice before starting or delegating the next phase. A new session opened for a specific phase starts or resumes it without repeating the question.
+- Upgrade note: `sdd update` delivers the new guidance. Specs with an instruction baseline may report advisory context drift; scope approval remains valid. Refreshing the Claude Code or OpenCode adapter can make a receipt stale if it changes verification inputs. If `sdd status ID` reports `next_action: verify`, run `sdd verify ID` to refresh the receipt.
+
 ## 3.2.2 — 2026-11-30
 
 - If the current verification receipt is missing, a fresh `sdd verify` preserves failures from the latest archived run for the same inputs and lifecycle, including when an external check is deferred or a manual observation is omitted.

@@ -25,3 +25,21 @@ description: Essential constraints for scoped, verifiable software changes.
 17. Keep a spec's manifest ID stable while changing folder names, visual numbering or location with the management commands. Historical links may be unavailable without blocking unrelated work. Required contracts and unresolved prerequisites need local investigation or scope revision, not invented completion. Preserve current knowledge outside disposable spec history. Preview impacts before discard; deletion never implies rolling back application code.
 
 18. Keep credentials, real personal data, confidential payloads and raw production output out of shared workflow artifacts. Authorized confidential work uses agents/.sdd/private/ and selected references; local privacy warnings do not block development by default. Use --include-private only for authorized needed sources, never credential files. Use synthetic examples and environment references. Runtime records are local; logs are opt-in and heuristically redacted. Follow PRIVACY.md and run sdd privacy --staged before an authorized commit; ignore rules do not protect already tracked files or control model-provider access.
+
+## Phase transitions
+
+Before switching phases in an ongoing conversation, report the current outcome and name the next phase.
+Recommend a new session for fresh context. Ask the user to choose a new session or explicitly confirm
+continuing here, even if they stated a preference or requested the next phase directly or in advance.
+Wait for the user's choice before starting or delegating the next phase.
+
+If the user chooses a new session, give them the spec ID, next phase, and task ID when applicable.
+In a new session opened for a specific phase, start or resume that phase without repeating the transition
+question. If the user confirms continuing here, prefer a subagent with its own context when the harness
+and permissions allow it.
+
+Load the relevant `sdd context ID --phase PHASE` packet, with `--task TASK_ID` when applicable. If the CLI
+is unavailable, read the relevant workflow files.
+
+Ask once per transition. Tasks and checks within a phase follow the existing autonomy and verification
+rules. If a scope or review approval is also due at the transition, ask for both decisions in one message.

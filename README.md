@@ -43,7 +43,8 @@ flowchart TD
     D -. "Requirement changed" .-> B
 ```
 
-**Research → plan → implement → validate → close.** These are responsibilities, not mandatory separate conversations.
+**Research → plan → implement → validate → close.** At each phase transition, the agent recommends a new
+session and asks whether you want to open one or continue in the current conversation.
 
 - **Before:** clarify the goal, define acceptance and consider affected consumers.
 - **During:** execute cohesive tasks and check regressions.

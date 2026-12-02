@@ -18,6 +18,22 @@ test('shipped rules and intake require confirming a new spec before creating it,
   assert.match(intake, /treat creation as scope approval/);
 });
 
+test('installed phase packets include transition confirmation and new-session resumption guidance', t => {
+  const { root, spec } = fixture(t);
+  assert.match(io.read(root, 'agents/AGENTS.md'), /confirm the\s+user's choice as described in agents\/RULES\.md/);
+  for (const phase of project.PHASES) {
+    const packet = context(root, spec.id, { phase });
+    const rules = packet.entries.find(entry => entry.path === 'agents/RULES.md');
+    assert.ok(rules, `Missing workflow rules in the ${phase} packet`);
+    const guidance = rules.content.replace(/\s+/g, ' ');
+    assert.match(guidance, /Before switching phases in an ongoing conversation/);
+    assert.match(guidance, /Recommend a new session for fresh context/);
+    assert.match(guidance, /explicitly confirm continuing here, even if they stated a preference or requested the next phase directly or in advance/);
+    assert.match(guidance, /Wait for the user's choice before starting or delegating the next phase/);
+    assert.match(guidance, /In a new session opened for a specific phase, start or resume that phase without repeating the transition question/);
+  }
+});
+
 test('setup guide asks for grounded, concrete skills without a minimum count or generic skills', () => {
   const setup = fs.readFileSync(require('node:path').join(__dirname, '..', 'templates/agents/SETUP.md'), 'utf8');
   assert.match(setup, /even if no code exists yet/);

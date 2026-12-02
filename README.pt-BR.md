@@ -43,7 +43,8 @@ flowchart TD
     D -. "Regra mudou" .-> B
 ```
 
-**Pesquisar → planejar → implementar → validar → encerrar.** As etapas são responsabilidades do trabalho; podem acontecer na mesma conversa.
+**Pesquisar → planejar → implementar → validar → encerrar.** A cada troca de fase, o agente recomenda
+uma nova sessão e pergunta se você prefere abrir outra sessão ou continuar na conversa atual.
 
 - **Antes:** esclarecer o objetivo, definir aceitação e considerar impactos.
 - **Durante:** executar tarefas coesas e verificar regressões.

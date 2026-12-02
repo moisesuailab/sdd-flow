@@ -158,9 +158,9 @@ permanente é uma escolha do projeto, e a configuração existente é preservada
 
 ## 5. O ciclo: pesquisar, planejar, implementar, validar, encerrar
 
-As fases são **responsabilidades**, não conversas obrigatoriamente separadas. Podem ocorrer na mesma sessão, em
-sessões novas ou com delegação nativa do agente; os arquivos canônicos permitem retomar após compactação ou troca
-de sessão.
+Ao passar de uma fase para outra, o agente recomenda uma nova sessão e aguarda você escolher onde continuar.
+Se você optar pela mesma conversa, o agente pode delegar a fase a um subagente com contexto próprio.
+Os arquivos canônicos permitem retomar após compactação ou troca de sessão.
 
 | Fase | Objetivo | Procedimento | Produz |
 |---|---|---|---|

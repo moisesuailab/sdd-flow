@@ -16,8 +16,11 @@ Não é objetivo criar um orquestrador, um cliente MCP ou uma plataforma de agen
 Research, Plan, Implement, Validate e Close são responsabilidades lógicas. A pesquisa pode ser breve
 quando já existe informação suficiente; rigorous exige um registro explícito. Verificações parciais
 podem ocorrer durante a implementação. O encerramento depende de evidência final atual e consolidação.
-Fases não obrigam abrir novas conversas. Uma sessão, subagentes nativos ou uma sessão nova são opções
-do ambiente. Depois de compactação ou transferência, recupere o estado pelos arquivos canônicos.
+A cada transição, o agente recomenda uma nova sessão e aguarda a escolha do usuário, mesmo que ele já tenha
+indicado uma preferência. Na mesma conversa, o agente pode delegar a fase a um subagente com contexto
+próprio quando o harness permitir. Uma nova sessão aberta para uma fase específica segue com essa fase sem
+repetir a pergunta. Depois de compactação, transferência ou troca de sessão, recupere o estado pelos arquivos
+canônicos.
 
 Instalações novas usam step: uma tarefa por vez, seguida de revisão. A autorização do usuário para
 várias tarefas específicas ou todas as tarefas permite continuar nesse lote sem confirmações repetidas

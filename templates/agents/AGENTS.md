@@ -14,9 +14,9 @@ description: Navigate change planning, implementation, verification, and consoli
 | Verify completed or partial work | prompts/rpi-validate.md |
 | Consolidate and close | prompts/rpi-close.md |
 
-Phases are logical responsibilities, not mandatory session boundaries. Continue in one session,
-use native delegation, or start a new session according to the harness and the task.
-For delegation, send one sdd context task packet and ask for criterion IDs, changed paths, checks and limitations.
+Prefer a new session for each phase. At a phase transition in an ongoing conversation, confirm the
+user's choice as described in agents/RULES.md. When delegating, send only the relevant phase or task
+packet from sdd context and ask for criterion IDs, changed paths, checks and limitations as applicable.
 After compaction or a handoff, use status to recover the task and reload its packet before continuing.
 This methodology does not create an orchestrator or require multiagent support.
 

@@ -7,8 +7,9 @@ Consulte [formato legível](readable-specs.pt-BR.md) e [privacidade](privacy.pt-
 
 O objetivo é metodológico: organização, contexto pertinente e rastreabilidade. O fluxo não cria um orquestrador.
 Leia methodology.pt-BR.md para a comparação com as versões analisadas e local-testing.pt-BR.md para testar.
-Fases podem ocorrer na mesma conversa. Após compactação, transferência ou troca de sessão, o agente recupera a
-tarefa com `sdd status ID` se necessário e carrega de novo o pacote de contexto antes de continuar.
+Ao passar para outra fase, o agente recomenda uma nova sessão e pede que você confirme onde quer continuar.
+Após compactação, transferência ou troca de sessão, o agente recupera a tarefa com `sdd status ID` se necessário
+e carrega de novo o pacote de contexto antes de continuar.
 
 Defina documentation.language: pt-BR em config.yaml para os documentos do aplicativo.
 Preserve português correto e UTF-8. As instruções do método continuam em inglês, sem impor inglês às specs.
