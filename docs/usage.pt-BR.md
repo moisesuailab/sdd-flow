@@ -8,6 +8,9 @@ Consulte [formato legível](readable-specs.pt-BR.md) e [privacidade](privacy.pt-
 O objetivo é metodológico: organização, contexto pertinente e rastreabilidade. O fluxo não cria um orquestrador.
 Leia methodology.pt-BR.md para a comparação com as versões analisadas e local-testing.pt-BR.md para testar.
 Ao passar para outra fase, o agente recomenda uma nova sessão e pede que você confirme onde quer continuar.
+Em uma revisão de plano já escrito, peça a fase e o ID da spec explicitamente. Se a ferramenta permitir,
+mantenha o código em modo somente leitura até autorizar a implementação. A confirmação prevista no workflow
+orienta o agente; a permissão de escrita é o que impede uma edição antecipada.
 Após compactação, transferência ou troca de sessão, o agente recupera a tarefa com `sdd status ID` se necessário
 e carrega de novo o pacote de contexto antes de continuar.
 
@@ -158,7 +161,8 @@ Aprovar o plano, por si só, não autoriza executar todas as tarefas no modo ste
 Batch também pode ser uma preferência permanente. Atualizações preservam a configuração existente.
 Em ambos os modos, verifique e atualize cada tarefa e respeite suas dependências.
 Pesquisa é opcional quando a informação já é suficiente, exceto em rigorous.
-Validação parcial fornece feedback cedo e nunca encerra a spec.
+A validação parcial roda os checks locais configurados mesmo com tarefas pendentes. Uma falha observada
+continua sendo falha; a validação parcial nunca autoriza encerrar a spec.
 
 `sdd status ID` indica a próxima tarefa desbloqueada (`next_task`) e a próxima ação (`next_action`) pela
 aprovação e pelas dependências registradas. O comando orienta a retomada; revisão e encerramento ainda dependem
@@ -251,6 +255,27 @@ sdd context 001-exportar-dados --acknowledge --by "Moisés" --reason "Corrigida 
 Uma aprovação antiga ou um clone sem o registro local pode mostrar `unrecorded` para o contexto ou só para as
 instruções. A revisão explícita estabelece uma base para comparações futuras, preservando o escopo e os resultados
 de verificação registrados.
+
+### Consultar o impacto de um arquivo ou seção
+
+~~~sh
+sdd impact docs/contratos.md --section "Formato do CSV"
+sdd impact docs/contratos.md --section "Formato do CSV" --dependents --json
+~~~
+
+Consulte antes de alterar uma regra ou escolher regressões para revisar. A saída indica a spec ativa, o tipo
+de vínculo (`context`, `sources`, `capabilities` ou `decisions`), a seção declarada e as tarefas, quando houver.
+Uma consulta por seção inclui referências ao arquivo inteiro e a seções que a contêm ou estão contidas nela.
+Para vínculos por tarefa, o CLI lista os critérios e nomes de checks declarados. `--dependents` acrescenta
+uma cadeia de `depends_on` por dependente entre specs ativas ainda não encerradas ou canceladas.
+
+Consulte sem `--section` para incluir todos os vínculos de um arquivo, mesmo se ele foi removido ou o título
+mudou. Se o arquivo não existir, a consulta avisa e ainda mostra os vínculos declarados. No Windows,
+`sdd impact .\docs\contratos.md` também funciona; continue declarando caminhos relativos com `/` nas specs.
+O comando omite fontes confidenciais, não segue vínculos por nome de skill e não infere chamadas de código.
+O corpo dos documentos não aparece no resultado.
+Ele roda localmente, sob demanda. Use o resultado para escolher o que revisar; as checagens obrigatórias e o
+recibo de `sdd verify` seguem sendo necessários.
 
 ### Delegação e auditoria sob demanda
 
@@ -424,6 +449,11 @@ daquela mesma execução no caminho indicado pelo CLI. Depois rode `sdd verify I
 correspondente, procure-a no backup do projeto. `sdd context ID --inspect` continua disponível para diagnosticar
 o contexto enquanto o recibo é recuperado.
 
+Se uma operação de escrita for bloqueada, `sdd doctor --summary` aponta o lock do checkout e o PID registrado
+quando disponível. O PID indica o que foi gravado e pode ter sido reutilizado. Confirme que nenhum processo
+SDD está usando esse checkout antes de remover um lock remanescente de uma interrupção. `sdd status ID`
+continua disponível para consultar a próxima ação.
+
 Retome por SPEC/TASK e resultados atuais. Não crie documentos paralelos de progresso, resumo ou checkpoint
 para o fluxo habitual. STATE.md antigo é preservado, mas não é carregado automaticamente; consulte se houver
 informações únicas necessárias. Notas não alteram escopo, concluem tarefas ou substituem evidências.
@@ -453,6 +483,9 @@ sdd doctor
 Siga o [guia de migração](migration.md) para specs 1.x. Personalizações de arquivos centrais produzem
 conflito e são preservadas. Um bloco desconhecido em `AGENTS.md` também é preservado quando falta o inventário.
 Use `--replace-managed` após revisar a prévia e acomodar as regras do projeto.
+Na prévia do adaptador, `changes` lista os arquivos a criar ou atualizar; `inventory_changed` indica
+se o registro de propriedade precisa ser atualizado. Se `changes` estiver vazio e `inventory_changed` for
+`false`, o adaptador já está atualizado. Use `sdd doctor --summary` quando bastarem avisos e erros.
 
 Novas aprovações tratam LF e CRLF como equivalentes nas políticas, mesmo quando os dois aparecem no mesmo
 arquivo. Para uma aprovação antiga que já misturava os dois estilos, o CLI pode usar a cópia original do escopo
@@ -461,8 +494,8 @@ com `sdd approve ID --by "Seu nome"`; `approve` preserva os estados das tarefas.
 
 Para retomar uma mudança, rode `sdd status ID`. `next_action: verify` pede uma verificação quando o recibo
 está ausente ou ficou obsoleto; `review-verification` indica um recibo vigente para revisão. Atualizar
-apenas o CLI mantém o recibo quando os inputs são os mesmos. Se a atualização de templates ou de
-adaptadores modificar arquivos cobertos pelo recibo, rode `sdd verify ID` de novo; a aprovação continua
+apenas o CLI mantém o recibo quando os inputs são os mesmos. Se uma atualização do `AGENTS.md` de entrada ou
+de outros arquivos cobertos pelo recibo tornar o resultado obsoleto, rode `sdd verify ID` de novo; a aprovação continua
 válida se o escopo e as políticas permanecerem iguais.
 
 ## Formato e privacidade em 3.0

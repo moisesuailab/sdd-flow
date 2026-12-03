@@ -18,6 +18,7 @@ const HELP = [
   'sdd new <name> [--mode light|standard|rigorous]',
   'sdd context <spec> [--phase implement] [--task T01] [--inspect|--record] [--include-private] [--max-bytes N] [--budget-mode warn|strict]',
   'sdd context <spec> --acknowledge --by <name> --reason <reason>',
+  'sdd impact <file> [--section HEADING] [--dependents] [--json]',
   'sdd skills list | show <name> | migrate [--dry-run]',
   'sdd check <spec> [--phase plan|implement|validate|close] [--final] [--json]',
   'sdd approve <spec> --by <name>',
@@ -35,7 +36,7 @@ const HELP = [
   'sdd remove <spec> --by <name> --reason <reason> [--permanent] [--dry-run]',
   'sdd reconcile [--dry-run]',
   'sdd status [<spec>] [--all] [--json]',
-  'sdd doctor [--json]',
+  'sdd doctor [--summary] [--json]',
   'sdd privacy [--staged] [--json]',
   'sdd update [--dry-run] [--replace-managed]',
   'sdd migrate <spec> [--readable] [--dry-run]',
@@ -63,17 +64,19 @@ const OPTIONS = {
   inspect: { type: 'boolean' }, record: { type: 'boolean' }, acknowledge: { type: 'boolean' },
   'context-id': { type: 'string', multiple: true }, 'reviewed-path': { type: 'string', multiple: true },
   handoff: { type: 'string' }, 'run-external': { type: 'boolean' },
-  docs: { type: 'boolean' }, types: { type: 'string' },
+  docs: { type: 'boolean' }, types: { type: 'string' }, summary: { type: 'boolean' },
+  section: { type: 'string' }, dependents: { type: 'boolean' },
   name: { type: 'string' }, number: { type: 'string' }, permanent: { type: 'boolean' }, all: { type: 'boolean' },
 };
 const ALLOWED = {
   privacy: ['staged'],
   init: ['mode', 'harness', 'docs'], docs: ['types', 'dry-run'], new: ['mode'],
   context: ['phase', 'task', 'max-bytes', 'budget-mode', 'inspect', 'include-private', 'record', 'acknowledge', 'by', 'reason'],
+  impact: ['section', 'dependents'],
   skills: ['dry-run'], check: ['phase', 'final'], approve: ['by'], evidence: ['out'], handoff: [],
   verify: ['scope', 'evidence', 'handoff', 'run-external', 'context-id', 'reviewed-path', 'by'],
   close: ['by', 'note', 'archive'], reopen: ['by', 'reason'], cancel: ['by', 'reason'],
-  status: ['all'], doctor: [], update: ['dry-run', 'replace-managed'], migrate: ['dry-run', 'readable'],
+  status: ['all'], doctor: ['summary'], update: ['dry-run', 'replace-managed'], migrate: ['dry-run', 'readable'],
   harness: ['remove', 'dry-run'], export: ['out'],
   revise: ['by', 'reason', 'dry-run'],
   rename: ['name', 'number', 'by', 'reason', 'dry-run'],
@@ -133,6 +136,11 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
           phase: values.phase, task: values.task, maxBytes: values['max-bytes'] ? Number(values['max-bytes']) : undefined,
           budgetMode: values['budget-mode'], inspect: values.inspect, includePrivate: values['include-private'], record: values.record,
         });
+      }
+      case 'impact': {
+        const { impact, formatImpact } = require('../lib/impact');
+        const result = impact(root, first, { section: values.section, dependents: values.dependents });
+        return values.json ? result : { content: formatImpact(result) };
       }
       case 'skills': {
         if (first === 'migrate') return installation.migrateSkills(root, { dryRun: values['dry-run'] });
@@ -224,7 +232,7 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
         const onProgress = !values.json && process.stderr.isTTY
           ? message => fs.writeSync(process.stderr.fd, 'SDD doctor: ' + message + '\n')
           : undefined;
-        return installation.doctor(root, { onProgress });
+        return installation.doctor(root, { onProgress, summary: values.summary });
       }
       case 'privacy': return require('../lib/privacy').scan(root, { staged: values.staged });
       case 'update': {

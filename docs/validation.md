@@ -1,10 +1,20 @@
-# Implementation validation — 3.0.0
+# Implementation validation
+
+## 3.3.0 — 2026-12-02
+
+- Windows, Node.js 22 and 24: 200 tests and package checks passed.
+- Impact regressions cover missing files with and without declared references, Windows relative paths and casing, confidential paths, traversal, symlinks, and the exclusion of links by skill name.
+- Upgrades from the published 3.2.4 passed for YAML without an adapter and Markdown with each adapter. Across those projects, 45 context outputs matched byte for byte. Replacing only the CLI kept the receipt current; updating the managed `AGENTS.md` preserved approval and team guidance, prompted reverification, and allowed closure after a fresh receipt.
+- The portable workflow was exercised with offline Gemma 4 12B using `AGENTS.md` and the CLI: phase confirmation, one-task execution, resumption, validation receipt, and read-only diagnosis. The sandbox was closed and archived through the CLI.
+- The release workflow runs Ubuntu and Windows with Node.js 22 and 24. WSL and macOS have no separate lane.
+
+## Historical validation — 3.0.0
 
 Updated: 2026-11-22. GitHub baseline: d2cee6cd8bd10b541bebc1dc1259358077608d4d.
 The registry was observed on 2026-11-21 at 2.2.0 (gitHead 5eba2ab84a92ef3929328ece34336b113343de60).
 These are source-validation results. Publication is a separate maintainer action.
 
-## Current observed results
+### Observed results
 
 | Check | Result |
 |---|---|
@@ -21,7 +31,7 @@ These are source-validation results. Publication is a separate maintainer action
 | Conversion of an existing in-progress spec archive | Preserved all requirements, acceptance, task IDs/states and historical receipt bytes; repeated conversion was a no-op |
 | Application commands during the archive conversion exercise | None; this was artifact conversion, not application acceptance testing |
 
-## Scanner and context audit
+### Scanner and context audit
 
 The tracked source contains only templates/agents/_gitignore, not the obsolete .gitignore. The installer now
 ignores a stale .gitignore source left by an overlay update. The installed-tarball test injects that duplicate
@@ -47,7 +57,7 @@ Local validation reports are excluded from npm; packaged Markdown links and abse
 files are tested. Product docs use neutral version wording. Real-project 2.2 upgrade validation and interactive
 harness runs are not covered by the automated suite and remain the maintainer's to confirm.
 
-## Lifecycle and privacy regression coverage
+### Lifecycle and privacy regression coverage
 
 The original schema 2 lifecycle, cancellation, approval, revision, dependency, migration, environment-handoff,
 manual-observation and installed-package tests still run. Test fixtures explicitly exercise the existing YAML
@@ -92,7 +102,7 @@ executing its application, inventing research or claiming its outstanding accept
 field-order normalization affecting repeated conversion; formatting is deterministic and already-readable
 specs are detected by their declared format/storage rather than requiring byte-identical pretty printing.
 
-## Release and practical limits
+### Release and practical limits
 
 - Windows is configured in CI but this 3.0 change was not executed on Windows here.
 - Interactive Claude Code/OpenCode applications were not exercised; their generated layouts and references were checked.

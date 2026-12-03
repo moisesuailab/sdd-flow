@@ -80,11 +80,32 @@ test('JSON context emits each selected document body once with entry metadata in
 
 test('mutations are serialized while readers remain available', t => {
   const { root, spec } = fixture(t);
-  io.write(root, 'agents/.sdd/lock', '{"pid":123,"started":"test"}');
+  const file = 'agents/.sdd/lock';
+  const started = '2026-01-01T00:00:00.000Z';
+  io.writeJson(root, file, { pid: process.pid, started });
+  const before = io.read(root, file);
   const mutation = cli(root, ['new', 'concurrent', '--json']);
   assert.equal(mutation.status, 1);
   assert.match(mutation.stdout, /Another SDD mutation/);
   assert.equal(cli(root, ['context', spec.id, '--task', 'T01', '--json']).status, 0);
+  assert.equal(cli(root, ['status', spec.id, '--json']).status, 0);
+  const full = JSON.parse(cli(root, ['doctor', '--json']).stdout);
+  assert.equal(full.valid, true);
+  assert.deepEqual(full.details.lock, { path: file, pid: process.pid, started });
+  assert.match(full.warnings.join('\n'), /lock present.*recorded PID.*confirm no SDD process/);
+  const result = cli(root, ['doctor', '--summary']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), { valid: true, errors: full.errors, warnings: full.warnings });
+  assert.equal(io.read(root, file), before);
+
+  io.write(root, file, '{"incomplete":"UNREADABLE_LOCK_FIXTURE');
+  const incomplete = JSON.parse(cli(root, ['doctor', '--json']).stdout);
+  assert.deepEqual(incomplete.details.lock, { path: file });
+  assert.doesNotMatch(JSON.stringify(incomplete), /UNREADABLE_LOCK_FIXTURE|recorded PID/);
+
+  fs.unlinkSync(io.resolve(root, file));
+  assert.equal(cli(root, ['new', 'after-interruption', '--json']).status, 0);
+  assert.equal(io.exists(root, file), false);
 });
 
 test('CLI partial verification exits 2 and reports pending manual evidence honestly', t => {

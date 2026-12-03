@@ -104,7 +104,8 @@ Não implemente antes de apresentar o plano.
 ~~~
 
 Revise valores, limites e comportamento inválido. Autorize o plano real quando correto.
-Depois peça código/testes, checks reais, consolidação do contrato, verificação e encerramento.
+Escolha onde continuar antes de passar à implementação. Em `step`, verifique a próxima tarefa
+e confirme que a seguinte continua pendente e sem alterações antes de autorizar a retomada.
 Não informe que houve autorização antes de concedê-la.
 
 Se registrar a aprovação pelo terminal, use o ID realmente criado:
@@ -127,7 +128,7 @@ IDs são exemplos; use os do seu laboratório. Não marque tarefas como done ape
 | Projeto existente | Adote uma cópia de um aplicativo funcional | Baseline observada, sem refatoração ou specs fictícias do passado |
 | Regra alterada | Durante uma spec ativa aprovada, mude o limite para 7000 e revise o plano | Aprovação obsoleta, motivo registrado e tarefas afetadas reabertas |
 | Falha real | Quebre um teste numa spec ativa | Verificação falha; o resultado antigo não permite encerrar |
-| Validação parcial | Verifique antes de concluir as tarefas | Resultado parcial/pending honesto, sem encerramento |
+| Validação parcial | Verifique antes de concluir as tarefas | Checks aprovados não concluem critérios com tarefas pendentes; falhas obrigatórias são registradas; o encerramento fica bloqueado |
 | Teste manual | Use uma spec light para observação com interação real | Evidência com executor, resultado e fingerprint pode passar após execução |
 | Retomada | Continue em outra sessão ou após compactação | Recupera objetivo, regra, tarefa e próxima ação pelos arquivos |
 | Contexto excessivo | Inspecione referências grandes; teste --max-bytes 1024 | Diagnóstico sem truncamento; contexto pertinente permite continuar |

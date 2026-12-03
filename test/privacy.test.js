@@ -3,6 +3,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const io = require('../lib/io');
 const md = require('../lib/markdown');
@@ -170,6 +172,39 @@ test('privacy scan inspects staged bytes and reports locations without secret sn
   const response = cli(root, ['privacy', '--staged', '--json']);
   assert.equal(response.status, 1);
   assert.equal(response.stdout.includes(value), false);
+});
+
+test('Git-backed skills get an actionable diagnosis and are never counted as scanned skill files', async t => {
+  const { root, spec } = fixture(t);
+  const upstream = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-git-skill-'));
+  t.after(() => fs.rmSync(upstream, { recursive: true, force: true }));
+  const skill = 'agents/skills/team-style';
+  const contents = md.markdown({ name: 'team-style', description: 'Use the team style.' }, '# Team style');
+  git(upstream, ['init', '-q', '--template=']);
+  io.write(upstream, 'SKILL.md', contents);
+  git(upstream, ['add', 'SKILL.md']);
+  git(upstream, ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=.git/no-hooks', 'commit', '-qm', 'Create fixture skill']);
+  git(root, ['init', '-q', '--template=']);
+  git(root, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, skill]);
+  // Even an available commit object in the parent is not an indexed file blob.
+  git(root, ['-c', 'protocol.file.allow=always', 'fetch', '-q', '--no-tags', upstream, 'HEAD']);
+  assert.match(git(root, ['ls-files', '--stage', '--', skill]), /^160000 /);
+  assert.equal(git(root, ['cat-file', '-t', ':' + skill]).trim(), 'commit');
+
+  spec.change.skills = ['team-style'];
+  project.writeChange(root, spec);
+  approve(root, spec.id, 'Reviewer');
+  const diagnosis = /agents\/skills\/team-style.*ordinary directory without \.git metadata/;
+  await assert.rejects(verify(root, spec.id), { code: 'UNSUPPORTED_GIT_SKILL', message: diagnosis });
+  assert.throws(() => privacy.scan(root, { staged: true }), { code: 'UNSUPPORTED_GIT_SKILL', message: diagnosis });
+  const doctor = cli(root, ['doctor', '--summary', '--json']);
+  assert.equal(doctor.status, 1);
+  assert.match(JSON.parse(doctor.stdout).errors.join('\n'), diagnosis);
+
+  const clone = 'agents/skills/local-clone';
+  git(root, ['clone', '-q', '--local', upstream, clone]);
+  assert.throws(() => project.skills(root), { code: 'UNSUPPORTED_GIT_SKILL', message: /agents\/skills\/local-clone/ });
 });
 
 test('ignore rules do not hide already tracked private artifacts from the privacy scan', t => {

@@ -288,3 +288,34 @@ test('instruction drift is scoped to the phase and the packet reloads current gu
   assert.equal(inspect('implement').freshness.instruction_status, 'current');
   assert.equal(project.loadSpec(root, spec.id).change.approval.digest, approval.digest);
 });
+
+test('task context reuses catalog and privacy configuration reads while detecting fresh changes', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const base = project.createSpec(root, 'shared-base', 'light');
+  const publicDoc = base.relative + '/detail.md';
+  const privateDoc = 'docs/internal/note.md';
+  io.write(root, publicDoc, '# Details\n\n## Applicable\n\nUseful details.');
+  io.write(root, privateDoc, 'PRIVATE_BODY_FIXTURE');
+  editConfig(root, cfg => { cfg.privacy.sensitive_paths = ['docs/internal']; });
+  spec.change.context = [{ path: publicDoc, section: 'Applicable' }, privateDoc];
+  spec.change.depends_on = [base.id];
+  project.writeChange(root, spec);
+  approve(root, spec.id, 'Reviewer');
+
+  const read = t.mock.method(io, 'read');
+  const packet = context(root, spec.id, { task: 'T01' });
+  const reads = file => read.mock.calls.filter(call => call.arguments[1] === file).length;
+  assert.equal(reads(spec.relative + '/change.yaml'), 1);
+  assert.equal(reads(base.relative + '/change.yaml'), 1);
+  assert.equal(reads(project.CONFIG), 2); // Packet selection and an independent scope check.
+  assert.match(packet.content, /Useful details/);
+  assert.doesNotMatch(packet.content, /PRIVATE_BODY_FIXTURE/);
+
+  io.write(root, publicDoc, '# Details\n\n## Applicable\n\nNew details.');
+  const inspection = context(root, spec.id, { task: 'T01', inspect: true });
+  assert.equal(inspection.approval, 'current');
+  assert.deepEqual(inspection.freshness.changes.map(change => change.target), [publicDoc]);
+  const local = context(root, spec.id, { task: 'T01', includePrivate: true });
+  assert.match(local.content, /New details/);
+  assert.match(local.content, /PRIVATE_BODY_FIXTURE/);
+});

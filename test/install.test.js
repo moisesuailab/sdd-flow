@@ -313,6 +313,46 @@ test('adapter refresh recognizes unchanged 1.3.3 commands but preflights custom 
   assert.match(io.read(root, legacy), /^---\r\ndescription: Run the SDD research/);
 });
 
+test('adapter preview reports creates, updates, and an inventory-only refresh without touching files', t => {
+  const { root } = fixture(t);
+  const inventory = 'agents/.sdd/adapters.json';
+  const first = harness(root, 'claude-code', { dryRun: true });
+  assert.equal(first.inventory_changed, true);
+  assert.deepEqual(first.changes, first.files.map(path => ({ path, action: 'create' })));
+  assert.ok(first.files.every(file => !io.exists(root, file)));
+  assert.equal(io.exists(root, inventory), false);
+
+  harness(root, 'claude-code');
+  const rules = 'agents/RULES.md';
+  const copiedRules = '.claude/skills/sdd-flow/references/rules.md';
+  const missing = '.claude/commands/sdd-close.md';
+  const originalRules = io.read(root, copiedRules);
+  const existing = io.read(root, inventory);
+  io.write(root, rules, originalRules + '\nUpdated project guidance.\n');
+  fs.unlinkSync(io.resolve(root, missing));
+  const preview = harness(root, 'claude-code', { dryRun: true });
+  assert.deepEqual(preview.files, first.files);
+  assert.deepEqual(preview.changes, [{ path: missing, action: 'create' }, { path: copiedRules, action: 'update' }]);
+  assert.equal(preview.inventory_changed, true);
+  assert.equal(io.exists(root, missing), false);
+  assert.equal(io.read(root, copiedRules), originalRules);
+  assert.equal(io.read(root, inventory), existing);
+
+  harness(root, 'claude-code');
+  const crlfInventory = io.read(root, inventory).replace(/\r?\n/g, '\r\n');
+  io.write(root, inventory, crlfInventory);
+  const current = harness(root, 'claude-code', { dryRun: true });
+  assert.deepEqual(current.changes, []);
+  assert.equal(current.inventory_changed, false);
+  harness(root, 'claude-code');
+  assert.equal(io.read(root, inventory), crlfInventory);
+  fs.unlinkSync(io.resolve(root, inventory));
+  const adopt = harness(root, 'claude-code', { dryRun: true });
+  assert.deepEqual(adopt.changes, []);
+  assert.equal(adopt.inventory_changed, true);
+  assert.equal(io.exists(root, inventory), false);
+});
+
 test('exports use native layouts, licensing and references without a marketplace publication', t => {
   const { root } = fixture(t);
   for (const format of ['claude-code', 'opencode', 'agent-skills']) {

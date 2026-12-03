@@ -18,11 +18,17 @@ test('shipped rules and intake require confirming a new spec before creating it,
   assert.match(intake, /treat creation as scope approval/);
 });
 
-test('installed phase packets include transition confirmation and new-session resumption guidance', t => {
+test('the portable entry point and phase packets require transition confirmation and allow new-session resumption', t => {
   const { root, spec } = fixture(t);
+  const entry = io.read(root, 'AGENTS.md').replace(/\s+/g, ' ');
+  assert.match(entry, /Before switching phases.*recommend a new session, ask where to continue, and wait for the answer, even if the next phase was already requested/);
+  assert.match(entry, /Start directly in a new session opened for the requested phase/);
+  assert.match(entry, /run `sdd context SPEC_ID --phase PHASE` before working/);
+  assert.match(entry, /In `step`, verify and record one task, then stop for review unless the user authorized more tasks/);
   assert.match(io.read(root, 'agents/AGENTS.md'), /confirm the\s+user's choice as described in agents\/RULES\.md/);
   for (const phase of project.PHASES) {
     const packet = context(root, spec.id, { phase });
+    assert.ok(!packet.entries.some(item => item.path === 'AGENTS.md'));
     const rules = packet.entries.find(entry => entry.path === 'agents/RULES.md');
     assert.ok(rules, `Missing workflow rules in the ${phase} packet`);
     const guidance = rules.content.replace(/\s+/g, ' ');

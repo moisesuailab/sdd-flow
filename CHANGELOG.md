@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.0 — 2026-12-02
+
+- Diagnose a present mutation lock with `sdd doctor`; use `--summary` for errors and warnings without the detailed report. Git-backed skills under `agents/skills/` report how to use ordinary skill files, and the privacy scan rejects indexed skill gitlinks.
+- Show file creates and updates and whether the adapter inventory would change in `sdd harness NAME --dry-run`. A no-op refresh leaves the inventory bytes intact.
+- Reuse catalog and privacy configuration reads when building a context packet. Packet selection, context drift and verification fingerprints are unchanged.
+- Add `sdd impact FILE [--section HEADING] [--dependents]` for read-only review of declared file links in active changes, with task, acceptance and configured check IDs where available. Report missing files while retaining declared links, and accept relative Windows paths with backslashes.
+- Reinforce phase confirmation, the `step` stopping point and packet loading in the portable `AGENTS.md` entry point. Updating a checkout's managed entry point can require a new verification receipt while preserving scope approval.
+
 ## 3.2.4 — 2026-12-02
 
 - Document optional native multi-agent implementation with task-scoped context, separate worktrees, and coordinator-owned task status and verification. Describe how to resume interrupted work and clean up its test resources safely.
