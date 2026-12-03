@@ -164,6 +164,10 @@ Validação parcial fornece feedback cedo e nunca encerra a spec.
 aprovação e pelas dependências registradas. O comando orienta a retomada; revisão e encerramento ainda dependem
 dos resultados de verificação atuais. A validação parcial destaca quais critérios aguardam uma tarefa.
 
+Com um adaptador instalado, acione a fase explicitamente, por exemplo `/sdd-implement 001-exportar-dados T01`
+ou `/sdd-validate 001-exportar-dados`. Para conferir a validação formal, consulte o recibo de `sdd verify`;
+testes executados diretamente dão evidência, mas não geram esse recibo.
+
 ## 4. O limite de contexto
 
 O valor padrão é 48.000 bytes do pacote montado pelo comando context.
@@ -250,9 +254,10 @@ de verificação registrados.
 
 ### Delegação e auditoria sob demanda
 
-Use `--record` para preparar o pacote de uma tarefa e registrar localmente o ID, a versão do escopo e os hashes das
-fontes entregues. O ID sai em `stderr` ou no campo `context_id` com `--json`. Peça ao subagente critérios atendidos,
-arquivos alterados, checagens executadas e limitações; confira o diff antes de integrar.
+Ao delegar, entregue apenas o pacote da fase ou da tarefa. Peça ao subagente critérios atendidos, arquivos
+alterados, checagens executadas e limitações; confira o diff antes de integrar. Para auditoria, use `--record`
+para registrar localmente o ID, a versão do escopo e os hashes das fontes entregues. O ID sai em `stderr`
+ou no campo `context_id` com `--json`.
 
 ~~~sh
 sdd context 001-exportar-dados --phase implement --task T01 --record
@@ -263,6 +268,58 @@ Para vincular vários pacotes, repita `--context-id`. `--reviewed-path` e `--by`
 revisou o diff e os caminhos conferidos; são opcionais. O recibo do `verify` vincula os pacotes ao resultado dos
 checks e indica se escopo, referências declaradas e instruções da fase correspondem aos do pacote. Os registros ficam
 no histórico local e são consultados sob demanda. Guardam metadados, não o corpo do pacote ou a transcrição do agente.
+
+#### Implementação em paralelo
+
+Só distribua tarefas simultâneas dentro de um lote autorizado e quando o harness oferecer subagentes nativos
+com acompanhamento, cancelamento e recuperação do trabalho. Sem esse suporte ou sem tarefas independentes,
+execute em série conforme a autonomia configurada. A confirmação de troca de fase continua valendo.
+
+1. **Distribua tarefas prontas.** O coordenador consulta o `TASK.md` da branch de integração, confere os
+   pré-requisitos e evita tarefas que disputem os mesmos arquivos, contratos ou recursos de teste.
+   Atribua um ID explícito a cada agente: `sdd status ID` sugere uma próxima tarefa e não a reserva.
+2. **Isole as edições.** Com a autorização necessária para operações de Git, use uma branch temporária
+   e uma worktree por tarefa concorrente, fora da raiz do checkout de integração. Parta do commit com
+   a spec aprovada e os pré-requisitos já integrados. Identifique cada branch e worktree pela spec e
+   pela tarefa para encontrá-las na retomada. Arquivos de worktrees aninhadas podem entrar na varredura
+   e invalidar a verificação da integração.
+3. **Limite o contexto.** Entregue `sdd context ID --phase implement --task T01` com o ID atribuído.
+   O subagente confere o estado dos pré-requisitos no pacote e verifica se o código correspondente está
+   na própria worktree. No pedido, diga para executar os checks da tarefa e devolver o diff ou commit
+   autorizado com os resultados, sem editar `TASK.md` ou `VALIDATION.md` nem executar `sdd verify`
+   na worktree da tarefa.
+4. **Integre e verifique.** O coordenador confere os diffs, integra e roda os checks pertinentes no código
+   combinado antes de marcar cada tarefa como concluída no `TASK.md` canônico. Mantenha `VALIDATION.md`
+   e a verificação formal no checkout de integração. Por exemplo, `T01` e `T02` podem rodar juntas;
+   `T03`, que depende das duas, parte do estado integrado e verificado.
+
+No [Claude Code](https://code.claude.com/docs/en/worktrees#choose-the-base-branch), as worktrees nativas
+ficam por padrão em `.claude/worktrees/` e, quando disponível, partem da branch padrão do remoto.
+`worktree.baseRef: "head"` usa o commit local, mas mantém o diretório padrão. Para seguir o isolamento
+acima, crie uma worktree irmã com `git worktree add -b NOME ../NOME COMMIT_APROVADO` e inicie uma sessão
+do Claude Code dentro dela.
+
+Para vincular a auditoria à verificação, gere com `--record` o pacote que será entregue ao agente a partir
+do checkout de integração, na mesma base da tarefa. O ID registrado em outra worktree fica no histórico
+local dela e não é copiado pelo Git.
+
+#### Retomada e limpeza após interrupção
+
+Na retomada, mesmo em série, consulte `sdd status ID`, `git worktree list` e o estado e diff dos checkouts
+envolvidos. Confirme se a execução anterior ainda está ativa antes de reatribuir a tarefa. Se o código
+já foi integrado mas a tarefa está aberta, confira o diff e verifique o código antes de atualizar o
+`TASK.md`, sem reaplicar a mudança. Caso contrário, recarregue o pacote da tarefa e retome o trabalho
+existente. Use uma nota curta em `TASK.md` apenas quando o bloqueio ou a próxima ação pedirem explicação.
+
+Inicie servidores de teste sob um runner ou supervisor que gerencie os processos daquela execução,
+inclusive no cancelamento, sem depender da retomada da conversa. Prefira portas efêmeras e diretórios
+temporários por execução. Configure `timeout_ms` para limitar os checks. Uma interrupção abrupta do CLI
+pode deixar um processo ativo e `agents/.sdd/lock`, mesmo com timeout configurado.
+
+Encerre apenas processos cuja origem na execução tenha sido confirmada; uma porta ocupada não identifica
+o dono. Remova `agents/.sdd/lock` somente após confirmar que nenhuma mutação SDD está ativa naquele checkout.
+Limpe apenas os temporários identificados. Antes de remover uma worktree, confirme que o trabalho parou e
+que as alterações e evidências necessárias foram integradas ou preservadas. Ao retomar, verifique o estado atual.
 
 ## 5. Onde ficam regras específicas, decisões e skills
 
@@ -291,6 +348,8 @@ skills: [data-access, export-ui]
 ~~~
 
 Front matter com name/description permite descoberta estável. O corpo e referências da skill só entram quando necessários.
+Mantenha o `SKILL.md` e seus recursos em uma pasta comum dentro de `agents/skills/`, sem metadados Git.
+Submódulos ou clones Git aninhados nessa pasta não são suportados como skills.
 Mantenha POLICIES.md curto; detalhes condicionais devem ser referenciados sem inflar o contexto obrigatório.
 
 ## 6. Regras ou decisões que mudam durante o desenvolvimento

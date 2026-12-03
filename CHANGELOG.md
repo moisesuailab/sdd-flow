@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.4 — 2026-12-02
+
+- Document optional native multi-agent implementation with task-scoped context, separate worktrees, and coordinator-owned task status and verification. Describe how to resume interrupted work and clean up its test resources safely.
+- Skip regular Git metadata files named `.git` in source snapshots so initialized application submodules can be verified and closed. Changes to checked-out submodule source still make receipts stale. Keep skills as ordinary files under `agents/skills/`; Git submodules and nested Git clones there are still unsupported.
+- Native phase commands reiterate when to wait for the user's session choice and require a verification receipt to report formal validation. Refresh installed commands with `sdd harness <name>`; if `sdd status ID` then recommends `verify`, run `sdd verify ID` to refresh the receipt.
+
 ## 3.2.3 — 2026-12-02
 
 - At each phase transition in an ongoing conversation, agents recommend a new session and wait for the user's choice before starting or delegating the next phase. A new session opened for a specific phase starts or resumes it without repeating the question.

@@ -2,6 +2,10 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const io = require('../lib/io');
 const project = require('../lib/project');
 const { context } = require('../lib/context');
@@ -44,6 +48,36 @@ test('source and acceptance changes invalidate prior verification rather than re
   await lifecycle.verify(root, spec.id);
   editMarkdown(root, spec.relative + '/SPEC.md', data => { data.acceptance[0].description = 'New expected behavior.'; });
   assert.throws(() => lifecycle.currentReceipt(root, project.loadSpec(root, spec.id)), /stale/);
+});
+
+test('verification skips Git submodule metadata but binds the checked-out source', async t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const dependency = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-submodule-'));
+  t.after(() => fs.rmSync(dependency, { recursive: true, force: true }));
+  const git = (cwd, ...args) => {
+    const result = spawnSync('git', [
+      '-c', 'core.autocrlf=false', '-c', 'core.hooksPath=.git/no-hooks', '-c', 'commit.gpgsign=false',
+      '-c', 'user.name=SDD Test', '-c', 'user.email=sdd-test@example.invalid', ...args,
+    ], { cwd, encoding: 'utf8', timeout: 15000 });
+    assert.equal(result.status, 0, result.error?.message || result.stderr);
+  };
+  const source = 'exports.add = (a, b) => a + b;\n';
+  git(dependency, 'init', '-q', '--template=');
+  io.write(dependency, 'arithmetic.js', source);
+  git(dependency, 'add', 'arithmetic.js');
+  git(dependency, 'commit', '-qm', 'Add arithmetic dependency');
+  git(root, 'init', '-q', '--template=');
+  git(root, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', dependency, 'vendor/lib');
+  assert.ok(fs.statSync(path.join(root, 'vendor', 'lib', '.git')).isFile());
+  io.write(root, 'arithmetic.js', "module.exports = require('./vendor/lib/arithmetic');\n");
+
+  approve(root, spec.id, 'Reviewer');
+  assert.equal((await lifecycle.verify(root, spec.id)).verdict, 'passed');
+  const review = { by: 'Reviewer', note: 'No lasting contract changed.' };
+  io.write(root, 'vendor/lib/arithmetic.js', source + '// Edited after verification.\n');
+  assert.throws(() => lifecycle.close(root, spec.id, review), /Verification is stale/);
+  assert.equal((await lifecycle.verify(root, spec.id)).verdict, 'passed');
+  assert.equal(lifecycle.close(root, spec.id, review).status, 'closed');
 });
 
 test('partial verification is allowed with pending tasks, but cannot close', async t => {

@@ -224,10 +224,19 @@ test('native adapters activate commands/skills without overwriting unrelated set
   assert.ok(io.exists(root, '.claude/skills/sdd-flow/SKILL.md'));
   assert.ok(io.exists(root, '.opencode/commands/sdd-close.md'));
   for (const prefix of ['.claude', '.opencode']) {
+    for (const phase of project.PHASES) {
+      const command = io.read(root, prefix + '/commands/sdd-' + phase + '.md');
+      assert.ok(command.includes(`Run only the ${phase} phase.`));
+      assert.match(command, /wait for the user to answer, even if they requested the next phase directly or in advance/);
+      assert.match(command, /Start directly in a new session opened for this phase/);
+    }
     const implementation = io.read(root, prefix + '/commands/sdd-implement.md');
     assert.match(implementation, /next_task and next_action from sdd status/);
     assert.match(implementation, /--phase implement with --task TASK_ID/);
     assert.match(implementation, /refresh it after compaction/);
+    const validation = io.read(root, prefix + '/commands/sdd-validate.md');
+    assert.match(validation, /run sdd verify SPEC_ID for final validation or use --scope partial/);
+    assert.match(validation, /without a current receipt, report formal validation as pending/);
   }
   assert.match(io.read(root, 'AGENTS.md'), /The packet already includes rules, policies, map and phase procedure/);
   assert.match(io.read(root, 'AGENTS.md'), /refresh it before continuing after compaction/);
