@@ -1,5 +1,28 @@
 # Implementation validation
 
+## 3.4.0 — 2026-12-03
+
+- Windows, Node.js 24.12.0: 211 tests passed with the default and with a short-form (8.3) temporary folder, and package checks passed. Node.js 22.23.5 passed the 209 tests that preceded the Windows path fix. The 3.4.0 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.0 unpublished.
+- Staged privacy found sensitive paths and credentials outside the workflow subdirectory, including when a sensitive directory was an ancestor of the project. It read the project's own staged document even when the repository root had a file of the same name. On Windows it also located the project from a short (8.3) path and from a folder whose letter case differed from the index. An actual pre-commit hook in a linked worktree used Git's temporary index for a partial commit. The test hook blocked the commit and the worktree's HEAD stayed unchanged.
+- Skill and docs submodules were audited by their indexed commit. Missing objects, nested pointers and conflicts produced incomplete findings without discarding readable findings. A conflicted path was reported once. `doctor` warned and continued checking specs. The tests used synthetic credentials and confirmed that the audit did not fetch missing objects.
+- From the published 3.3.0, upgrades preserved scope approval, team instructions and original verification receipts across YAML without an adapter and Markdown with each native adapter. All 45 compared context outputs matched byte for byte. Five private-context and budget outputs also matched the earlier 3.4.0 candidate after the rendering optimization.
+
+### Context and local model
+
+Offline Gemma 4 12B QAT, served by llama.cpp with an 8,192-token window, used the installed CLI via OpenCode without a project adapter or Git. In `step` mode, it implemented one task, checked it, recorded completion and stopped with the second task pending. A new session resumed the next task from disk. A third session ran `sdd verify`; all five independent tests passed, both acceptance criteria were verified, and the CLI archived the spec.
+
+| Implementation packet | UTF-8 bytes | Gemma tokens |
+|---|---:|---:|
+| Full phase | 17,390 | 4,050 |
+| T01 | 14,549 | 3,196 |
+| T02 | 15,310 | 3,432 |
+
+An explicit strict budget of 15,311 bytes rejected the full packet without returning its body and admitted both task packets. The table measures packet text alone; the largest input observed in the actual sessions was 7,344 tokens including the surrounding messages and tool output. The server logs reported no truncation. These results apply to the tested project and model configuration.
+
+In a separate run with the same local window, Gemma reported the findings in an indexed skill and a docs submodule, then reported an unavailable commit alongside a staged document and external `.npmrc` and `.gitmodules` findings. The CLI ran full verification without Git, later reported a clean audit after the objects were made available and the separate findings were addressed, and archived the spec with the original verification receipt.
+
+In the comparison with 3.2.2, all 80 packets matched with identical source files. The updated templates added 6.0% total tokens across the 80 installed packets. Across three measured task runs, project file reads fell from 93 to 57, counting repeats. Separately, task packets reduced the median token count by 47.9% against the full phase in 12 comparisons, and `doctor --summary` used 90.9% fewer tokens than the full 3.2.2 output across four measured reports.
+
 ## 3.3.0 — 2026-12-02
 
 - Windows, Node.js 22 and 24: 200 tests and package checks passed.
@@ -7,6 +30,11 @@
 - Upgrades from the published 3.2.4 passed for YAML without an adapter and Markdown with each adapter. Across those projects, 45 context outputs matched byte for byte. Replacing only the CLI kept the receipt current; updating the managed `AGENTS.md` preserved approval and team guidance, prompted reverification, and allowed closure after a fresh receipt.
 - The portable workflow was exercised with offline Gemma 4 12B using `AGENTS.md` and the CLI: phase confirmation, one-task execution, resumption, validation receipt, and read-only diagnosis. The sandbox was closed and archived through the CLI.
 - The release workflow runs Ubuntu and Windows with Node.js 22 and 24. WSL and macOS have no separate lane.
+
+## 3.2.4 — 2026-12-02
+
+- Windows, Node.js 24.12.0: 192 tests passed locally.
+- GitHub Actions, Linux and Windows, Node.js 22 and 24: 192 tests passed for the 3.2.4 commit.
 
 ## Historical validation — 3.0.0
 
@@ -18,8 +46,6 @@ These are source-validation results. Publication is a separate maintainer action
 
 | Check | Result |
 |---|---|
-| Windows, Node.js 24.12.0 | 192 tests passed |
-| GitHub Actions, Linux and Windows, Node.js 22 and 24 | 192 tests passed (CI for the 3.2.4 commit) |
 | npm ci from the unchanged lockfile | Passed |
 | Package syntax, templates and native adapter/export contracts | Passed |
 | Real tarball packed and installed in an isolated consumer | Passed on both tested Node versions |

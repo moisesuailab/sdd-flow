@@ -176,6 +176,8 @@ testes executados diretamente dão evidência, mas não geram esse recibo.
 
 O valor padrão é 48.000 bytes do pacote montado pelo comando context.
 Não é um limite para o tamanho total do repositório nem uma conversão exata da janela de tokens de um modelo.
+Em modelos com janela curta, meça o pacote com o tokenizador do modelo e reserve espaço para mensagens,
+saídas de ferramentas e resposta. Use `--inspect` antes de carregar o corpo e `--task` quando houver uma tarefa.
 Um projeto grande pode ter um pacote pequeno quando a seleção é pertinente.
 Vários arquivos pequenos também podem exceder o orçamento quando selecionados juntos.
 
@@ -373,8 +375,10 @@ skills: [data-access, export-ui]
 ~~~
 
 Front matter com name/description permite descoberta estável. O corpo e referências da skill só entram quando necessários.
-Mantenha o `SKILL.md` e seus recursos em uma pasta comum dentro de `agents/skills/`, sem metadados Git.
-Submódulos ou clones Git aninhados nessa pasta não são suportados como skills.
+Mantenha o `SKILL.md` e seus recursos em `agents/skills/`. Git é opcional para usar e verificar uma skill.
+A descoberta e a verificação local usam os arquivos presentes e ignoram metadados `.git` de um clone ou submódulo.
+Na auditoria pelo índice Git, o CLI inspeciona o commit registrado para a skill quando os objetos estão
+disponíveis localmente. Veja [Privacidade e versionamento](privacy.pt-BR.md#antes-de-versionar).
 Mantenha POLICIES.md curto; detalhes condicionais devem ser referenciados sem inflar o contexto obrigatório.
 
 ## 6. Regras ou decisões que mudam durante o desenvolvimento

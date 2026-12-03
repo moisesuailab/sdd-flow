@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.0 — 2026-12-03
+
+- Ignore `.git` metadata in local skill discovery, verification and filesystem privacy scans. Skill files and resources still bind verification receipts.
+- Audit the exact indexed commit for submodules under `agents/skills/` and `docs/` using locally available Git objects. Incomplete audits preserve other findings and report conflicted index entries once. `sdd privacy` fails and `sdd doctor` warns while project checks continue.
+- Read the correct index for a project in a subdirectory or linked worktree, including when a Git hook supplies a temporary index, a Windows path uses short (8.3) names, or a case-insensitive checkout spells the project folder differently from the index. Staged inspection includes file type changes, sensitive filenames, `.npmrc` and `.gitmodules` elsewhere in the repository.
+- Reuse the rendered context when no redaction or warning changes it, and compute the document-size breakdown on inspection or strict budget failure. Context output is unchanged.
+
 ## 3.3.0 — 2026-12-02
 
 - Diagnose a present mutation lock with `sdd doctor`; use `--summary` for errors and warnings without the detailed report. Git-backed skills under `agents/skills/` report how to use ordinary skill files, and the privacy scan rejects indexed skill gitlinks.

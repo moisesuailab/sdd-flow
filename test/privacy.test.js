@@ -11,15 +11,35 @@ const md = require('../lib/markdown');
 const privacy = require('../lib/privacy');
 const project = require('../lib/project');
 const { approve } = require('../lib/check');
-const { verify, currentReceipt } = require('../lib/verification');
-const { install } = require('../lib/install');
-const { fixture, editConfig, cli } = require('../test-support/project');
+const { verify, currentReceipt, close } = require('../lib/verification');
+const { install, doctor } = require('../lib/install');
+const { fixture, editConfig, cli, CLI } = require('../test-support/project');
 const { context } = require('../lib/context');
 
-function git(root, args) {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
+function git(root, args, options) {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', ...options });
+  assert.equal(result.status, 0, result.error?.message || result.stderr);
   return result.stdout;
+}
+
+const gitIdentity = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+  '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=.git/no-hooks'];
+
+function skillSubmodule(t, root, content, skill = 'agents/skills/team-style') {
+  const upstream = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-git-skill-'));
+  t.after(() => fs.rmSync(upstream, { recursive: true, force: true }));
+  const resource = 'references/Exemplos de convenção.md';
+  git(upstream, ['init', '-q', '--template=']);
+  io.write(upstream, 'SKILL.md', md.markdown({ name: 'team-style', description: 'Use the team style.' }, '# Team style'));
+  io.write(upstream, resource, content);
+  git(upstream, ['add', 'SKILL.md', resource]);
+  git(upstream, [...gitIdentity, 'commit', '-qm', 'Create fixture skill']);
+  git(root, ['init', '-q', '--template=']);
+  git(root, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, skill]);
+  const checkout = io.resolve(root, skill);
+  const commit = git(checkout, ['rev-parse', 'HEAD']).trim();
+  assert.match(git(root, ['ls-files', '--stage', '--', skill]), /^160000 /);
+  return { skill, resource, checkout, commit, upstream };
 }
 
 test('requirement prose is preserved while nine representative credential formats remain detected', () => {
@@ -174,37 +194,374 @@ test('privacy scan inspects staged bytes and reports locations without secret sn
   assert.equal(response.stdout.includes(value), false);
 });
 
-test('Git-backed skills get an actionable diagnosis and are never counted as scanned skill files', async t => {
-  const { root, spec } = fixture(t);
-  const upstream = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-git-skill-'));
-  t.after(() => fs.rmSync(upstream, { recursive: true, force: true }));
-  const skill = 'agents/skills/team-style';
-  const contents = md.markdown({ name: 'team-style', description: 'Use the team style.' }, '# Team style');
-  git(upstream, ['init', '-q', '--template=']);
-  io.write(upstream, 'SKILL.md', contents);
-  git(upstream, ['add', 'SKILL.md']);
-  git(upstream, ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
-    '-c', 'core.hooksPath=.git/no-hooks', 'commit', '-qm', 'Create fixture skill']);
+test('indexed privacy uses project paths and staged privacy also reports sensitive files elsewhere in the repository', t => {
+  const { root } = fixture(t);
+  const projectDir = 'packages/serviço local';
+  const nested = io.resolve(root, projectDir);
+  const file = 'docs/reference.md';
+  const value = 'syntheticNestedProjectCredential987';
+  const outsideValue = 'syntheticOutsideRegistryToken987';
+  const remoteCredential = 'syntheticSubmoduleURLCredential987';
   git(root, ['init', '-q', '--template=']);
-  git(root, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, skill]);
-  // Even an available commit object in the parent is not an indexed file blob.
-  git(root, ['-c', 'protocol.file.allow=always', 'fetch', '-q', '--no-tags', upstream, 'HEAD']);
-  assert.match(git(root, ['ls-files', '--stage', '--', skill]), /^160000 /);
-  assert.equal(git(root, ['cat-file', '-t', ':' + skill]).trim(), 'commit');
+  io.write(root, file, '# Clean file at the repository root');
+  io.write(root, 'docs/outside.md', 'password: syntheticOutsideProjectCredential987\n');
+  io.write(root, projectDir + '/' + file, '# Project reference\npassword: ' + value + '\n');
+  io.write(nested, '.npmrc', '_authToken=syntheticProjectRegistryToken987\n');
+  io.write(root, '.env', 'NAME=placeholder\n');
+  io.write(root, '.npmrc', '_authToken=' + outsideValue + '\n');
+  io.write(root, 'packages/other/server.pem', '# Key fixture\n');
+  io.write(root, '.gitmodules', '[submodule "fixture"]\n\tpath = packages/other/shared\n' +
+    '\turl = https://fixture:' + remoteCredential + '@example.invalid/shared.git\n');
+  git(root, ['add', 'docs', projectDir, 'packages/other/server.pem', '.gitmodules']);
+  git(root, ['add', '-f', '.env', '.npmrc', projectDir + '/.npmrc']);
+  git(root, ['config', 'diff.relative', 'true']);
+  io.write(nested, file, '# Clean working copy in the project');
+  io.write(root, '.gitmodules', '[submodule "fixture"]\n\tpath = packages/other/shared\n\turl = ssh://git@example.invalid/shared.git\n');
 
+  for (const flags of [[], ['--staged']]) {
+    const audit = cli(nested, ['privacy', ...flags, '--json']);
+    assert.equal(audit.status, 1);
+    const report = JSON.parse(audit.stdout);
+    assert.equal(report.indexed, true);
+    assert.equal(report.staged, flags.length > 0);
+    const submoduleUrl = { path: '../../.gitmodules', line: 3, kind: 'url-credentials' };
+    const projectFindings = [{ path: '.npmrc', line: 1, kind: 'registry-token' }, { path: file, line: 2, kind: 'credential-assignment' }];
+    assert.deepEqual(report.findings, flags.length ? [
+      { path: '../../.env', line: 0, kind: 'private-file-in-index' },
+      submoduleUrl,
+      { path: '../../.npmrc', line: 1, kind: 'registry-token' },
+      { path: '../other/server.pem', line: 0, kind: 'private-file-in-index' },
+      ...projectFindings,
+    ] : [submoduleUrl, ...projectFindings]);
+    for (const secret of [value, outsideValue, remoteCredential]) assert.ok(!audit.stdout.includes(secret));
+  }
+});
+
+test('staged privacy classifies sensitive ancestor directories before making paths project-relative', t => {
+  const { root } = fixture(t);
+  git(root, ['init', '-q', '--template=']);
+  const projectDir = '.aws/tools/app';
+  io.write(root, projectDir + '/region.txt', 'test');
+  io.write(root, '.aws/tools/profile.txt', 'test');
+  git(root, ['add', '--force', '--', '.aws']);
+  const audit = cli(io.resolve(root, projectDir), ['privacy', '--staged', '--json']);
+  assert.equal(audit.status, 1);
+  assert.deepEqual(JSON.parse(audit.stdout).findings, [
+    { path: 'region.txt', line: 0, kind: 'private-file-in-index' },
+    { path: '../profile.txt', line: 0, kind: 'private-file-in-index' },
+  ]);
+});
+
+test('a project in a linked worktree uses the alternate index from a Git hook', t => {
+  const { root } = fixture(t);
+  const checkout = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd linked checkout '));
+  t.after(() => fs.rmSync(checkout, { recursive: true, force: true }));
+  const projectDir = 'packages/app';
+  const file = 'docs/reference.md';
+  const nestedFile = projectDir + '/' + file;
+  git(root, ['init', '-q', '--template=']);
+  io.write(root, file, '# Root reference');
+  io.write(root, nestedFile, '# Project reference');
+  git(root, ['add', '--', file, nestedFile]);
+  git(root, [...gitIdentity, 'commit', '-qm', 'Create fixture worktree']);
+  git(root, ['worktree', 'add', '--quiet', '--detach', checkout, 'HEAD']);
+  const app = path.join(checkout, projectDir);
+  const gitDir = git(checkout, ['rev-parse', '--absolute-git-dir']).trim();
+  const alternate = path.join(gitDir, 'hook.index');
+  const env = { ...process.env, GIT_DIR: gitDir, GIT_INDEX_FILE: alternate };
+  fs.copyFileSync(path.join(gitDir, 'index'), alternate);
+  io.write(app, file, 'password: syntheticHookIndexCredential987\n');
+  git(checkout, ['add', '--', nestedFile], { env });
+  io.write(app, file, '# Clean working copy');
+  const before = fs.readFileSync(alternate);
+  assert.equal(privacy.scan(app, { staged: true }).valid, true);
+  for (const GIT_DIR of [gitDir, '.git']) {
+    const command = spawnSync(process.execPath, [CLI, 'privacy', '--staged', '--json'],
+      { cwd: app, env: { ...env, GIT_DIR }, encoding: 'utf8', timeout: 20000 });
+    assert.equal(command.status, 1, command.error?.message || command.stdout || command.stderr);
+    assert.deepEqual(JSON.parse(command.stdout).findings, [{ path: file, line: 1, kind: 'credential-assignment' }]);
+    assert.doesNotMatch(command.stdout, /syntheticHookIndexCredential987/);
+  }
+  assert.deepEqual(fs.readFileSync(alternate), before);
+  assert.equal(io.read(app, file), '# Clean working copy');
+});
+
+test('indexed privacy follows a project folder renamed only in case on a case-insensitive checkout', t => {
+  const { root } = fixture(t);
+  const value = 'syntheticRenamedFolderCredential987';
+  const { resource, commit, upstream } = skillSubmodule(t, root, 'password: ' + value + '\n', 'packages/app/docs/vendor');
+  // The project can read the submodule commit itself, so the rename does not depend on the checkout.
+  git(root, ['-c', 'protocol.file.allow=always', 'fetch', '-q', '--no-tags', upstream, commit]);
+  git(root, ['config', 'core.ignorecase', 'true']);
+  io.write(root, 'packages/app/docs/reference.md', 'password: ' + value + '\n');
+  git(root, ['add', '--', 'packages/app/docs/reference.md']);
+  const app = path.join(root, 'packages', 'App');
+  fs.renameSync(path.join(root, 'packages', 'app'), app);
+
+  const expected = [
+    { path: 'docs/reference.md', line: 1, kind: 'credential-assignment' },
+    { path: 'docs/vendor/' + resource, line: 1, kind: 'credential-assignment' },
+  ];
+  for (const staged of [false, true]) assert.deepEqual(privacy.scan(app, { staged }).findings, expected);
+  // A hook started by a tool that runs git --literal-pathspecs inherits this variable.
+  const hooked = spawnSync(process.execPath, [CLI, 'privacy', '--json'],
+    { cwd: app, env: { ...process.env, GIT_LITERAL_PATHSPECS: '1' }, encoding: 'utf8', timeout: 20000 });
+  assert.deepEqual(JSON.parse(hooked.stdout).findings, expected, hooked.stderr);
+});
+
+test('indexed privacy accepts a Windows short path to the project', { skip: process.platform !== 'win32' }, t => {
+  const { root } = fixture(t);
+  const projectDir = 'packages/long project folder';
+  const file = 'docs/reference.md';
+  git(root, ['init', '-q', '--template=']);
+  io.write(root, projectDir + '/' + file, 'password: syntheticShortPathCredential987\n');
+  git(root, ['add', '--', projectDir]);
+  // A volume without short names prints the long path back.
+  const command = spawnSync('cmd.exe', ['/d', '/s', '/c', 'for %I in ("' + io.resolve(root, projectDir) + '") do @echo %~sI'],
+    { encoding: 'utf8', windowsVerbatimArguments: true });
+  assert.equal(command.status, 0, command.error?.message || command.stderr);
+
+  for (const staged of [false, true]) {
+    assert.deepEqual(privacy.scan(command.stdout.trim(), { staged }).findings, [{ path: file, line: 1, kind: 'credential-assignment' }]);
+  }
+});
+
+test('local skill checks ignore Git metadata without Git and still inspect and verify resources', async t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  t.mock.method(require('node:child_process'), 'spawnSync', command => {
+    assert.equal(command, 'git');
+    return { status: null, error: { code: 'ENOENT' } };
+  });
+  const skill = 'agents/skills/team-style';
+  const resource = skill + '/references/examples.md';
+  io.write(root, skill + '/SKILL.md', md.markdown({ name: 'team-style', description: 'Use the team style.' }, '# Team style'));
+  io.write(root, resource, '# Style examples');
+  io.write(root, 'docs/shared/example.md', '# Local documentation');
   spec.change.skills = ['team-style'];
   project.writeChange(root, spec);
   approve(root, spec.id, 'Reviewer');
-  const diagnosis = /agents\/skills\/team-style.*ordinary directory without \.git metadata/;
-  await assert.rejects(verify(root, spec.id), { code: 'UNSUPPORTED_GIT_SKILL', message: diagnosis });
-  assert.throws(() => privacy.scan(root, { staged: true }), { code: 'UNSUPPORTED_GIT_SKILL', message: diagnosis });
-  const doctor = cli(root, ['doctor', '--summary', '--json']);
-  assert.equal(doctor.status, 1);
-  assert.match(JSON.parse(doctor.stdout).errors.join('\n'), diagnosis);
+  const receipt = await verify(root, spec.id);
+  assert.equal(receipt.verdict, 'passed');
 
-  const clone = 'agents/skills/local-clone';
-  git(root, ['clone', '-q', '--local', upstream, clone]);
-  assert.throws(() => project.skills(root), { code: 'UNSUPPORTED_GIT_SKILL', message: /agents\/skills\/local-clone/ });
+  fs.writeFileSync(path.join(root, skill, 'references', '.git'), 'gitdir: absent-metadata\n');
+  const metadata = path.join(root, skill, '.git');
+  fs.mkdirSync(metadata);
+  fs.writeFileSync(path.join(metadata, 'config'), 'password: syntheticMetadataCredential987\n');
+  fs.writeFileSync(path.join(root, 'docs', 'shared', '.git'), 'gitdir: absent-metadata\n');
+
+  const report = doctor(root);
+  assert.equal(report.valid, true, report.errors.join('\n'));
+  assert.deepEqual(report.details.skills.map(item => item.name), ['team-style']);
+  assert.equal(report.details.privacy.indexed, false);
+  assert.equal(report.details.privacy.valid, true);
+  assert.throws(() => privacy.scan(root, { staged: true }), /requires an available Git repository/);
+  assert.match(context(root, spec.id).content, /# Team style/);
+  assert.equal(currentReceipt(root, project.loadSpec(root, spec.id)).run_id, receipt.run_id);
+
+  io.write(root, resource, 'password: syntheticSkillResourceCredential987\n');
+  const audit = privacy.scan(root);
+  assert.equal(audit.valid, false);
+  assert.deepEqual(audit.findings, [{ path: resource, line: 1, kind: 'credential-assignment' }]);
+  const review = { by: 'Reviewer', note: 'No lasting contract changed.', archive: true };
+  assert.throws(() => close(root, spec.id, review), /Verification is stale/);
+  io.write(root, resource, '# Updated style examples');
+  assert.equal((await verify(root, spec.id)).verdict, 'passed');
+  assert.equal(close(root, spec.id, review).status, 'closed');
+});
+
+test('indexed privacy audits the exact skill commit even when the checkout differs or is absent', t => {
+  const { root } = fixture(t);
+  const value = 'syntheticIndexedSkillCredential987';
+  const { skill, resource, checkout, commit, upstream } = skillSubmodule(t, root, '# Style examples\npassword: ' + value + '\n');
+  const file = skill + '/' + resource;
+  io.write(root, file, '# Clean working copy');
+  git(checkout, ['add', resource]);
+  git(checkout, [...gitIdentity, 'commit', '-qm', 'Remove the synthetic finding']);
+  const clean = git(checkout, ['rev-parse', 'HEAD']).trim();
+  assert.notEqual(clean, commit);
+  git(checkout, ['replace', commit, clean]);
+  git(root, ['config', 'diff.ignoreSubmodules', 'all']);
+
+  const expected = [{ path: file, line: 2, kind: 'credential-assignment' }];
+  assert.deepEqual(privacy.scan(root).findings, expected);
+  const index = fs.readFileSync(path.join(root, '.git', 'index'));
+  const audit = cli(root, ['privacy', '--staged', '--json']);
+  assert.equal(audit.status, 1);
+  const result = JSON.parse(audit.stdout);
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.findings, expected);
+  assert.doesNotMatch(audit.stdout, new RegExp(value));
+  assert.deepEqual(fs.readFileSync(path.join(root, '.git', 'index')), index);
+  assert.equal(io.read(root, file), '# Clean working copy');
+  const report = doctor(root);
+  assert.equal(report.valid, true);
+  assert.deepEqual(report.details.privacy.findings, expected);
+
+  git(root, ['add', skill]);
+  io.write(root, file, 'password: syntheticWorkingCopyOnly987\n');
+  assert.equal(privacy.scan(root, { staged: true }).valid, true);
+  assert.equal(git(checkout, ['rev-parse', 'HEAD']).trim(), clean);
+
+  // The project itself can supply the commit when the skill has no checkout.
+  git(root, ['-c', 'protocol.file.allow=always', 'fetch', '-q', '--no-tags', upstream, commit]);
+  git(root, ['submodule', 'deinit', '--force', '--', skill]);
+  assert.equal(fs.existsSync(path.join(checkout, '.git')), false);
+  git(root, ['update-index', '--cacheinfo', `160000,${commit},${skill}`]);
+  assert.deepEqual(privacy.scan(root, { staged: true }).findings, expected);
+  assert.equal(fs.existsSync(path.join(checkout, '.git')), false);
+});
+
+test('missing skill commits and blobs fail indexed privacy without blocking local verification', async t => {
+  const { root, spec } = fixture(t);
+  const { skill, resource, checkout, upstream } = skillSubmodule(t, root, '# Local example');
+  io.write(upstream, resource, '# An example only in the upstream commit');
+  git(upstream, ['add', resource]);
+  git(upstream, [...gitIdentity, 'commit', '-qm', 'Commit available only upstream']);
+  const missing = git(upstream, ['rev-parse', 'HEAD']).trim();
+  git(checkout, ['config', 'remote.origin.promisor', 'true']);
+  git(checkout, ['config', 'protocol.file.allow', 'always']);
+  const stage = object => git(root, ['update-index', '--cacheinfo', `160000,${object},${skill}`]);
+  stage(missing);
+  const file = 'docs/review.md';
+  const value = 'syntheticUnrelatedCredential987';
+  io.write(root, file, 'password: ' + value + '\n');
+  git(root, ['add', file]);
+  io.write(root, file, '# Reviewed working copy');
+  const credential = { path: file, line: 1, kind: 'credential-assignment' };
+  const diagnosis = new RegExp(`${skill}.*could not read the recorded submodule commit ${missing}.*locally`);
+  const audit = cli(root, ['privacy', '--staged', '--json']);
+  assert.equal(audit.status, 1);
+  const failure = JSON.parse(audit.stdout);
+  assert.equal(failure.valid, false);
+  assert.equal(failure.code, 'UNSUPPORTED_GIT_SKILL');
+  assert.match(failure.error, diagnosis);
+  const uninspected = { path: skill, line: 0, kind: 'uninspected-skill', message: failure.error };
+  assert.deepEqual(failure.findings, [uninspected, credential]);
+  assert.ok(!audit.stdout.includes(value));
+  spec.change.skills = ['team-style'];
+  project.writeChange(root, spec);
+  approve(root, spec.id, 'Reviewer');
+  assert.equal((await verify(root, spec.id)).verdict, 'passed');
+  const command = cli(root, ['doctor', '--json']);
+  const report = JSON.parse(command.stdout);
+  assert.equal(command.status, 0, report.errors.join('\n'));
+  assert.equal(report.details.privacy.valid, false);
+  assert.deepEqual(report.details.privacy.findings, [uninspected, credential]);
+  assert.ok(!command.stdout.includes(value));
+  assert.match(report.warnings.join('\n'), diagnosis);
+  assert.match(report.warnings.join('\n'), /Potentially sensitive or private workflow artifacts found/);
+  assert.ok(report.details.specs.some(item => item.id === spec.id && item.valid));
+  assert.equal(close(root, spec.id, { by: 'Reviewer', note: 'No lasting contract changed.' }).status, 'closed');
+  const localObjects = git(checkout, ['cat-file', '--batch-all-objects', '--batch-check=%(objectname)']).trim().split(/\r?\n/);
+  assert.ok(!localObjects.includes(missing), 'the audit must not fetch even when the missing commit is available from the promisor remote');
+
+  const stagedPointer = git(root, ['ls-files', '--stage', '--', skill]);
+  const localResource = io.read(root, skill + '/' + resource);
+  git(checkout, ['fetch', '-q', '--no-tags', 'origin', missing]);
+  assert.deepEqual(privacy.scan(root, { staged: true }).findings, [credential]);
+  git(root, ['add', file]);
+  assert.equal(privacy.scan(root, { staged: true }).valid, true);
+  assert.equal(git(root, ['ls-files', '--stage', '--', skill]), stagedPointer);
+  assert.notEqual(git(checkout, ['rev-parse', 'HEAD']).trim(), missing);
+  assert.equal(io.read(root, skill + '/' + resource), localResource);
+  assert.equal(currentReceipt(root, project.loadSpec(root, spec.id)).verdict, 'passed');
+
+  const missingBlob = 'f'.repeat(missing.length);
+  const available = 'references/available.md';
+  io.write(root, skill + '/' + available, 'password: syntheticAvailableBlobCredential987\n');
+  git(checkout, ['add', available]);
+  git(checkout, ['update-index', '--add', '--cacheinfo', `100644,${missingBlob},missing.md`]);
+  const tree = git(checkout, ['write-tree', '--missing-ok']).trim();
+  const incomplete = git(checkout, [...gitIdentity, 'commit-tree', tree, '-m', 'Fixture with unavailable blob']).trim();
+  stage(incomplete);
+  const partial = privacy.scan(root, { staged: true });
+  assert.equal(partial.valid, false);
+  assert.match(partial.error, new RegExp(`could not read the recorded submodule commit ${incomplete}`));
+  assert.deepEqual(partial.findings, [
+    { path: skill + '/' + available, line: 1, kind: 'credential-assignment' },
+    { path: skill, line: 0, kind: 'uninspected-skill', message: partial.error },
+  ]);
+});
+
+test('indexed privacy reports nested skill submodule pointers as uninspected', t => {
+  const { root } = fixture(t);
+  const { skill, checkout, commit } = skillSubmodule(t, root, '# Local example');
+  git(checkout, ['update-index', '--add', '--cacheinfo', `160000,${commit},nested`]);
+  git(checkout, [...gitIdentity, 'commit', '-qm', 'Add a nested pointer']);
+  git(root, ['add', skill]);
+  const report = privacy.scan(root, { staged: true });
+  assert.equal(report.valid, false);
+  assert.match(report.error, /agents\/skills\/team-style\/nested.*nested submodule pointers are not inspected/);
+  assert.deepEqual(report.findings, [{ path: skill + '/nested', line: 0, kind: 'uninspected-skill', message: report.error }]);
+});
+
+test('indexed privacy audits docs submodules and doctor warns if their objects are unavailable', t => {
+  const { root, spec } = fixture(t);
+  const value = 'syntheticIndexedDocsCredential987';
+  const { skill: folder, checkout, resource, commit } = skillSubmodule(t, root, 'password: ' + value + '\n', 'docs/shared');
+  const file = folder + '/' + resource;
+  io.write(root, file, '# Clean docs checkout');
+  const audit = cli(root, ['privacy', '--staged', '--json']);
+  assert.equal(audit.status, 1);
+  assert.deepEqual(JSON.parse(audit.stdout).findings, [{ path: file, line: 1, kind: 'credential-assignment' }]);
+  assert.ok(!audit.stdout.includes(value));
+  assert.equal(git(checkout, ['rev-parse', 'HEAD']).trim(), commit);
+
+  const missing = 'f'.repeat(commit.length);
+  git(root, ['update-index', '--cacheinfo', `160000,${missing},${folder}`]);
+  const report = doctor(root);
+  assert.equal(report.valid, true, report.errors.join('\n'));
+  assert.equal(report.details.privacy.valid, false);
+  assert.equal(report.details.privacy.code, 'UNSUPPORTED_GIT_SUBMODULE');
+  assert.deepEqual(report.details.privacy.findings.map(({ path, kind }) => [path, kind]), [[folder, 'uninspected-submodule']]);
+  assert.match(report.warnings.join('\n'), /docs\/shared.*Cannot inspect this submodule/);
+  assert.ok(report.details.specs.some(item => item.id === spec.id && item.valid));
+});
+
+test('a conflicted skill gitlink yields one incomplete finding in either Git audit mode', t => {
+  const { root } = fixture(t);
+  const { skill, commit } = skillSubmodule(t, root, '# Local example');
+  git(root, ['update-index', '--force-remove', '--', skill]);
+  git(root, ['update-index', '--index-info'], {
+    input: [1, 2, 3].map(stage => `160000 ${commit} ${stage}\t${skill}\n`).join(''),
+  });
+  for (const staged of [false, true]) {
+    const result = privacy.scan(root, { staged });
+    assert.equal(result.valid, false);
+    assert.equal(result.code, 'UNSUPPORTED_GIT_SKILL');
+    assert.deepEqual(result.findings, [{ path: skill, line: 0, kind: 'uninspected-skill', message: result.error }]);
+    assert.match(result.error, /unmerged/);
+  }
+});
+
+test('an unreadable indexed document does not discard other privacy findings', t => {
+  const { root, spec } = fixture(t);
+  git(root, ['init', '-q', '--template=']);
+  const conflict = 'docs/conflict.md';
+  const secret = 'syntheticStagedSeparateCredential987';
+  io.write(root, conflict, '# Documentation under review');
+  io.write(root, 'docs/separate.md', 'password: ' + secret + '\n');
+  git(root, ['add', 'docs']);
+  const blob = git(root, ['rev-parse', ':' + conflict]).trim();
+  git(root, ['update-index', '--force-remove', '--', conflict]);
+  git(root, ['update-index', '--index-info'], {
+    input: [1, 2, 3].map(stage => `100644 ${blob} ${stage}\t${conflict}\n`).join(''),
+  });
+  const audit = cli(root, ['privacy', '--staged', '--json']);
+  assert.equal(audit.status, 1);
+  assert.ok(!audit.stdout.includes(secret));
+  const result = JSON.parse(audit.stdout);
+  assert.equal(result.valid, false);
+  assert.equal(result.code, 'UNINSPECTED_GIT_ARTIFACT');
+  assert.deepEqual(result.findings, [
+    { path: conflict, line: 0, kind: 'uninspected-artifact', message: result.error },
+    { path: 'docs/separate.md', line: 1, kind: 'credential-assignment' },
+  ]);
+  const report = doctor(root);
+  assert.equal(report.valid, true, report.errors.join('\n'));
+  assert.deepEqual(report.details.privacy.findings, result.findings);
+  assert.ok(report.warnings.includes(result.error));
+  assert.ok(report.details.specs.some(item => item.id === spec.id && item.valid));
 });
 
 test('ignore rules do not hide already tracked private artifacts from the privacy scan', t => {

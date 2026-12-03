@@ -90,10 +90,23 @@ git diff --cached --stat
 sdd privacy --staged
 ~~~
 
-A inspeção lê o conteúdo preparado no índice, mesmo se a cópia de trabalho foi corrigida depois.
-Mostra caminhos, linhas e categorias; não mostra o valor suspeito. Saída 1 indica achados ou erro de inspeção.
-Sem --staged, verifica arquivos de workflow no índice; fora de um repositório Git, verifica arquivos de trabalho.
-Inclui nomes comuns de arquivos sensíveis e prefixos configurados, mesmo fora de agents/docs.
+A inspeção lê o conteúdo preparado no índice, mesmo se a cópia de trabalho foi corrigida depois. Em um
+projeto instalado numa subpasta, `--staged` também verifica nomes sensíveis, `.npmrc` e `.gitmodules`
+preparados no restante do repositório. Os caminhos são relativos ao projeto, com `../` para achados externos.
+O comando respeita o índice usado pelo Git em hooks, inclusive nas worktrees vinculadas. Informa caminhos,
+linhas e categorias, sem exibir valores suspeitos. Saída 1 indica achados ou inspeção incompleta.
+
+Versionar os arquivos do workflow é opcional. Sem `--staged`, o comando verifica os arquivos aplicáveis
+do projeto no índice e o `.gitmodules` da raiz do repositório. Sem Git ou fora de um repositório, inspeciona
+os arquivos locais e ignora metadados `.git` sob `agents/skills/` e `docs/`.
+
+Para submódulos sob `agents/skills/` e `docs/`, a auditoria lê o commit registrado no índice com os objetos
+do repositório principal ou do submódulo inicializado. Se faltarem objetos, houver conflito no índice ou
+outro submódulo dentro dele, a auditoria registra a limitação e continua, sem baixar nada. `sdd doctor` avisa
+da inspeção incompleta e sinaliza os demais achados. Um arquivo do índice que não puder ser lido, por exemplo
+durante um conflito, também é informado sem descartar outros achados. Quando só faltarem objetos, basta
+disponibilizá-los e repetir a auditoria. A inspeção inclui prefixos sensíveis configurados no projeto,
+mesmo fora de `agents/` e `docs/`.
 Não é uma varredura completa de todos os arquivos de código do repositório.
 
 Revise também o diff preparado em ambiente privado. Não cole o diff bruto numa conversa se contiver dados reais.
