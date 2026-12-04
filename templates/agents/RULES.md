@@ -28,15 +28,23 @@ description: Essential constraints for scoped, verifiable software changes.
 
 ## Phase transitions
 
-Before switching phases in an ongoing conversation, report the current outcome and name the next phase.
-Recommend a new session for fresh context. Ask the user to choose a new session or explicitly confirm
-continuing here, even if they stated a preference or requested the next phase directly or in advance.
-Wait for the user's choice before starting or delegating the next phase.
+Before switching phases in an ongoing conversation, check for two things in order: you asked where
+to run this specific next phase, and the user explicitly answered that question. Preferences or
+requests made before you ask, such as "continue here with Plan", do not count as confirmation.
+
+If there is no answer yet, report the current outcome, name the next phase, and ask: "Start a new
+session (recommended for fresh context) or continue here?" If asking in chat, end the turn after
+the question. Start or delegate the next phase only after the user answers that question.
 
 If the user chooses a new session, give them the spec ID, next phase, and task ID when applicable.
 In a new session opened for a specific phase, start or resume that phase without repeating the transition
-question. If the user confirms continuing here, prefer a subagent with its own context when the harness
-and permissions allow it.
+question. If the user confirms continuing here, prefer delegating the next phase when the harness and
+permissions allow it.
+
+For each delegated phase, start a fresh child session under the same parent conversation. Omit the
+previous child session ID (for example, `sessionID`) and any resume option from the delegation call,
+even if you use the same agent profile. Resume a child session only to continue the same work within
+that phase.
 
 Load the relevant `sdd context ID --phase PHASE` packet, with `--task TASK_ID` when applicable. If the CLI
 is unavailable, read the relevant workflow files.

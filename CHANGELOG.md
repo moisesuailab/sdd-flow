@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.1 — 2026-12-04
+
+- Switching phases in an ongoing conversation takes an explicit answer to the agent's own question about that next phase; a preference or request made earlier, such as "continue here with Plan", does not count. The research and plan prompts now tell the agent to end its report with that question, in the user's language; after planning, any pending scope approval is asked in the same message.
+- When the user chooses a new session, the agent gives them the spec ID, next phase and task ID when applicable. Each delegated phase starts a fresh child session, and a child is resumed only to continue work within its own phase.
+- Upgrade note: `sdd update` delivers the new guidance. Specs with an instruction baseline may report advisory context drift; scope approval remains valid. Refresh an installed Claude Code or OpenCode adapter with `sdd harness <name>`; if `sdd status ID` then recommends `verify`, run `sdd verify ID`.
+- The CLI does not enforce phase confirmation and a model may still continue without asking. Open a new session for each phase when the separation matters.
+
 ## 3.4.0 — 2026-12-03
 
 - Ignore `.git` metadata in local skill discovery, verification and filesystem privacy scans. Skill files and resources still bind verification receipts.

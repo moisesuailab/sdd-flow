@@ -1,5 +1,29 @@
 # Implementation validation
 
+## 3.4.1 — 2026-12-04
+
+- Windows, Node.js 24.12.0: 211 tests passed and package checks passed. The 3.4.1 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.1 unpublished.
+- Upgrades from the published 3.4.0, without an adapter and with each native adapter, changed only `agents/RULES.md` and the research and plan prompts. Scope approval stayed current, context reported advisory drift, and verification and closure passed. With an adapter, `doctor` asked for `sdd harness`, and the refresh required a new receipt. An edited `RULES.md` was reported as a conflict and kept.
+
+### Phase transitions with a local model
+
+Offline Gemma 4 12B QAT Q4_0, served by llama.cpp b11696 with a 32,768-token window, answered scripted Portuguese conversations that replayed the OpenCode 2.4.4 system prompt and tools against sandbox projects. Runs in which the model looped until its output limit were excluded.
+
+| Offered a new session or continuing here | 3.4.0 | Revised rules only | 3.4.1 |
+|---|---:|---:|---:|
+| After research | 0/6 | 2/6 | 6/6 |
+| After planning | not run | 0/4 | 4/4 |
+
+- With a closing question in all four phase prompts, research and plan worded as shipped, these passed in 4 of 4 runs each: continuing after the user's answer, a fresh child for a new phase, resuming the same child on request, handing off to a chosen new session, and starting a requested phase in a new session.
+- In a new session with the packet already loaded, research started work in 6 of 6 runs. Planning started work in 7 of 9; the other two answered only in chat and ended with the question. With the revised rules only, planning started work in 4 of 4.
+- Both wordings tried for the implement prompt made the model ask while another task was still pending, so that prompt was not changed. A task packet lists only the selected task and its dependencies. With the shipped implement packet, continuing to the next task in the same phase passed in 4 of 4 runs.
+
+Limits observed:
+
+- With the revised rules, a request made before any question, such as "continue here with Plan", was followed without asking in 8 of 8 runs; the other wordings screened did not prevent it either. The shipped closing lines were not run against this case.
+- In four two-turn conversations in OpenCode itself, two with a closing question and two with the revised rules only, the model loaded `sdd context` for research in two. After research, only the one that loaded the packet with a closing question offered the choice. In the second turn all four implemented the change without asking.
+- Not tested: the end of validation, a question raised by a delegated child, other models and Claude Code.
+
 ## 3.4.0 — 2026-12-03
 
 - Windows, Node.js 24.12.0: 211 tests passed with the default and with a short-form (8.3) temporary folder, and package checks passed. Node.js 22.23.5 passed the 209 tests that preceded the Windows path fix. The 3.4.0 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.0 unpublished.

@@ -18,7 +18,7 @@ test('shipped rules and intake require confirming a new spec before creating it,
   assert.match(intake, /treat creation as scope approval/);
 });
 
-test('the portable entry point and phase packets require transition confirmation and allow new-session resumption', t => {
+test('phase transitions preserve confirmation, new-session resumption and fresh delegation', t => {
   const { root, spec } = fixture(t);
   const entry = io.read(root, 'AGENTS.md').replace(/\s+/g, ' ');
   assert.match(entry, /Before switching phases.*recommend a new session, ask where to continue, and wait for the answer, even if the next phase was already requested/);
@@ -32,11 +32,20 @@ test('the portable entry point and phase packets require transition confirmation
     const rules = packet.entries.find(entry => entry.path === 'agents/RULES.md');
     assert.ok(rules, `Missing workflow rules in the ${phase} packet`);
     const guidance = rules.content.replace(/\s+/g, ' ');
-    assert.match(guidance, /Before switching phases in an ongoing conversation/);
-    assert.match(guidance, /Recommend a new session for fresh context/);
-    assert.match(guidance, /explicitly confirm continuing here, even if they stated a preference or requested the next phase directly or in advance/);
-    assert.match(guidance, /Wait for the user's choice before starting or delegating the next phase/);
+    assert.match(guidance, /Before switching phases in an ongoing conversation, check for two things in order: you asked where to run this specific next phase, and the user explicitly answered that question/);
+    assert.match(guidance, /Preferences or requests made before you ask, such as "continue here with Plan", do not count as confirmation/);
+    assert.match(guidance, /Start a new session \(recommended for fresh context\) or continue here\?/);
+    assert.match(guidance, /If asking in chat, end the turn after the question/);
+    assert.match(guidance, /Start or delegate the next phase only after the user answers that question/);
     assert.match(guidance, /In a new session opened for a specific phase, start or resume that phase without repeating the transition question/);
+    assert.match(guidance, /If the user confirms continuing here, prefer delegating the next phase when the harness and permissions allow it/);
+    assert.match(guidance, /For each delegated phase, start a fresh child session under the same parent conversation/);
+    assert.match(guidance, /Omit the previous child session ID .* and any resume option from the delegation call/);
+    assert.match(guidance, /Resume a child session only to continue the same work within that phase/);
+    if (phase === 'research' || phase === 'plan') {
+      const prompt = packet.entries.find(entry => entry.path === 'agents/prompts/rpi-' + phase + '.md');
+      assert.match(prompt.content.replace(/\s+/g, ' '), /end your report with the outcome and ask, in the user's language: start a new session \(recommended for fresh context\) for \w+, or continue here\?/);
+    }
   }
 });
 

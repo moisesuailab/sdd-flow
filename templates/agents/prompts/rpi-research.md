@@ -22,3 +22,6 @@ Omit empty optional headings, preserve real unresolved questions and never inven
 Keep procedure instructions in this prompt rather than copying them into RESEARCH.md.
 Do not implement code. If a material question blocks planning, ask it while continuing independent investigation.
 No separate approval of research/progress/empty decisions files is required; authorization applies to the normative scope bundle.
+
+When research is complete, end your report with the outcome and ask, in the user's language: start a new session
+(recommended for fresh context) for Plan, or continue here?

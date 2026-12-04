@@ -110,3 +110,7 @@ When an approved business rule or policy changes, update the contract and affect
 preserving IDs. Run sdd revise ID --by NAME --reason REASON --dry-run to inspect impact, then record the revision.
 Affected completed tasks and their dependents are reopened; policy/prose changes may conservatively reopen all.
 Review and authorize the revised scope before continuing. Use a new linked spec for a separate deliverable.
+
+When the plan is ready, end your report with the outcome and ask, in the user's language: start a new session
+(recommended for fresh context) for Implement, or continue here? Include a pending scope
+approval in the same message.
