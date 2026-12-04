@@ -14,7 +14,8 @@ Offline Gemma 4 12B QAT Q4_0, served by llama.cpp b11696 with a 32,768-token win
 | After research | 0/6 | 2/6 | 6/6 |
 | After planning | not run | 0/4 | 4/4 |
 
-- With a closing question in all four phase prompts, research and plan worded as shipped, these passed in 4 of 4 runs each: continuing after the user's answer, a fresh child for a new phase, resuming the same child on request, handing off to a chosen new session, and starting a requested phase in a new session.
+- With a closing question in all four phase prompts, research and plan worded as shipped, these passed in 4 of 4 runs each: continuing after the user's answer, calling the same child again on request, handing off to a chosen new session, and starting a requested phase in a new session.
+- When the user chose to continue from a delegated plan into implementation, none of 8 runs, 4 with and 4 without the closing question, reused the planning child. One delegated to a fresh child; the other seven edited in the main conversation, although the rules prefer delegating.
 - In a new session with the packet already loaded, research started work in 6 of 6 runs. Planning started work in 7 of 9; the other two answered only in chat and ended with the question. With the revised rules only, planning started work in 4 of 4.
 - Both wordings tried for the implement prompt made the model ask while another task was still pending, so that prompt was not changed. A task packet lists only the selected task and its dependencies. With the shipped implement packet, continuing to the next task in the same phase passed in 4 of 4 runs.
 
