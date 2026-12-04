@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.4.2 — 2026-12-04
+
+- Shorten the essential rules and the plan and implement prompts. `agents/RULES.md` goes from 7,920 to 6,662 bytes (7,417 in 3.4.0), the plan prompt from 6,670 to 5,777 and the implement prompt from 3,448 to 2,546.
+- When the harness and permissions allow it, agents are told to delegate focused work, such as exploration, specific questions, reviews or test runs, to as many subagents as useful. The main conversation keeps task status, verification and user questions, delegation widens no authorization, and each new phase still uses new child sessions.
+- Agents are told to rename, move, archive or remove specs only with `sdd` commands, previewing with `--dry-run`, and never to move or delete spec folders themselves.
+- When asked to record a credential in a shared artifact, agents are told to write the environment variable name, never the value.
+- Plan packets list the configured check names in `configured_checks`. The plan prompt example uses a `<configured check name>` placeholder in place of `unit`, which a local model copied into new plans.
+- Version 3.4.1 was not published to npm; this release includes its changes.
+- Upgrade note: from 3.4.0, `sdd update` changes `agents/RULES.md` and the research, plan and implement prompts; a locally edited file is reported as a conflict and kept. Specs with an instruction baseline may report advisory context drift; scope approval remains valid. Refresh an installed Claude Code or OpenCode adapter with `sdd harness <name>`; if `sdd status ID` then recommends `verify`, run `sdd verify ID`.
+- The CLI does not enforce these instructions. In local-model runs a "continue here" given before the question was still followed, and some requested credentials were still written. Open a new session for each phase when the separation matters, and keep credential values out of the conversation.
+
 ## 3.4.1 — 2026-12-04
 
 - Switching phases in an ongoing conversation takes an explicit answer to the agent's own question about that next phase; a preference or request made earlier, such as "continue here with Plan", does not count. The research and plan prompts now tell the agent to end its report with that question, in the user's language; after planning, any pending scope approval is asked in the same message.

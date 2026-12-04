@@ -64,6 +64,7 @@ when stronger process isolation is required.
 The CLI sdd context --json response keeps the complete packet in content. entries contains provenance and byte counts,
 without a duplicate content field per document. The JavaScript context() API retains full entries for programmatic use.
 skills contains selected metadata only; skills_catalog points to on-demand discovery. --inspect emits sizes/provenance only.
+Plan packets also carry configured_checks: the check names in config.yaml, or none.
 
 Created by sdd new NAME:
 

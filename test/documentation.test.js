@@ -32,21 +32,32 @@ test('phase transitions preserve confirmation, new-session resumption and fresh 
     const rules = packet.entries.find(entry => entry.path === 'agents/RULES.md');
     assert.ok(rules, `Missing workflow rules in the ${phase} packet`);
     const guidance = rules.content.replace(/\s+/g, ' ');
-    assert.match(guidance, /Before switching phases in an ongoing conversation, check for two things in order: you asked where to run this specific next phase, and the user explicitly answered that question/);
-    assert.match(guidance, /Preferences or requests made before you ask, such as "continue here with Plan", do not count as confirmation/);
+    assert.match(guidance, /Before switching phases in an ongoing conversation, ask where to run that next phase and wait for the answer/);
+    assert.match(guidance, /Requests made before you ask, such as "continue here with Plan", do not count/);
     assert.match(guidance, /Start a new session \(recommended for fresh context\) or continue here\?/);
-    assert.match(guidance, /If asking in chat, end the turn after the question/);
-    assert.match(guidance, /Start or delegate the next phase only after the user answers that question/);
-    assert.match(guidance, /In a new session opened for a specific phase, start or resume that phase without repeating the transition question/);
-    assert.match(guidance, /If the user confirms continuing here, prefer delegating the next phase when the harness and permissions allow it/);
-    assert.match(guidance, /For each delegated phase, start a fresh child session under the same parent conversation/);
-    assert.match(guidance, /Omit the previous child session ID .* and any resume option from the delegation call/);
-    assert.match(guidance, /Resume a child session only to continue the same work within that phase/);
+    assert.match(guidance, /If asking in chat, end the turn there/);
+    assert.match(guidance, /tasks within a phase follow the autonomy rules/);
+    assert.match(guidance, /A new session opened for a phase starts or resumes it without this question/);
+    assert.match(guidance, /If they continue here, prefer delegating that phase/);
+    assert.match(guidance, /delegate focused work, such as exploration, specific questions, reviews or test runs, to as many subagents as useful instead of doing everything here; otherwise work here/);
+    assert.match(guidance, /delegation widens no authorization/);
+    assert.match(guidance, /A new phase uses new child sessions: pass no earlier session ID \(`sessionID`\) or resume option/);
+    assert.match(guidance, /Resume a child only for work in its own phase/);
     if (phase === 'research' || phase === 'plan') {
       const prompt = packet.entries.find(entry => entry.path === 'agents/prompts/rpi-' + phase + '.md');
       assert.match(prompt.content.replace(/\s+/g, ' '), /end your report with the outcome and ask, in the user's language: start a new session \(recommended for fresh context\) for \w+, or continue here\?/);
     }
   }
+});
+
+test('plan packets name the configured checks and the plan example cannot be copied as a real check', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const names = project.config(root).checks.map(check => check.name);
+  assert.equal(context(root, spec.id, { phase: 'plan' }).configured_checks, names.join(', ') || 'none');
+  assert.equal(context(root, spec.id, { phase: 'implement' }).configured_checks, undefined);
+  const prompt = io.read(root, 'agents/prompts/rpi-plan.md');
+  assert.match(prompt, /- Checks: <configured check name>/);
+  assert.doesNotMatch(prompt, /- Checks: unit/);
 });
 
 test('setup guide asks for grounded, concrete skills without a minimum count or generic skills', () => {

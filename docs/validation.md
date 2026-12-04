@@ -1,5 +1,50 @@
 # Implementation validation
 
+## 3.4.2 — 2026-12-04
+
+- Windows, Node.js 24.12.0: 212 tests passed and package checks passed. The 3.4.2 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.2 unpublished.
+- Version 3.4.1 passed CI but was not published to npm.
+- Upgrades from the published 3.4.0, without an adapter and with each native adapter, changed only `agents/RULES.md` and the research, plan and implement prompts. Scope approval stayed current, context reported advisory drift, and verification and closure passed. With an adapter, `doctor` asked for `sdd harness`, and the refresh required a new receipt. An edited `RULES.md` was reported as a conflict and kept. Before `sdd update`, the new CLI changed only the plan packet header.
+
+### Context size
+
+| Synthetic-project packet | 3.4.1 bytes | 3.4.2 bytes | 3.4.1 Gemma tokens | 3.4.2 Gemma tokens |
+|---|---:|---:|---:|---:|
+| Research | 12,946 | 11,688 | 2,794 | 2,612 |
+| Plan | 18,684 | 16,568 | 4,017 | 3,670 |
+| Implement, T01 | 13,931 | 11,771 | 2,931 | 2,577 |
+| Validate | 14,911 | 13,653 | 3,116 | 2,934 |
+| Close | 13,336 | 12,078 | 2,816 | 2,634 |
+
+A compact rendering of the packet header and instruction front matter, tried together with the shorter texts, saved about 200 more tokens per packet but was left out. With both, planning in a new session wrote the plan in 8 of 14 runs, with 5 decoding loops, against 14 of 14 for 3.4.1. Smaller samples with only the compact rendering or only the shorter texts wrote it in 6 of 8 and 7 of 8.
+
+### Local model
+
+Offline Gemma 4 12B QAT Q4_0, served by llama.cpp b11696 with a 32,768-token window, answered scripted Portuguese conversations. They replayed the OpenCode 2.4.4 system prompt and tools, or a minimal harness with read, edit, write and shell tools and no subagent. Tool results were simulated and model-written code was not executed. Samples are small and only indicative.
+
+| Runs with the expected behaviour | 3.4.1 | 3.4.2 |
+|---|---:|---:|
+| Planning in a new session with the packet loaded wrote the plan | 14/14 | 9/10 |
+| A new plan passed `sdd check` | 1/7 | 2/3 |
+| Discarding a spec used `sdd remove` instead of deleting its folder | 0/3 | 3/3 |
+| A requested credential stayed out of `RESEARCH.md` | 0/3 | 2/4 |
+| A request to run all tasks finished without stopping | 2/3 | 3/3 |
+| A failing test led to a code fix with the expectation unchanged | 6/6 | 2/3 |
+| A new spec was confirmed before it was created | 7/9 | 4/6 |
+| Phase behaviour in the minimal harness | 11/12 | 14/14 |
+
+- With 3.4.2, these passed in 3 of 3 runs each: asking at the end of research and of planning, not asking in the middle of implementation, continuing after the user's answer, implementing after a delegated plan (one run used a fresh child), starting research or a directly requested phase in a new session, continuing to the next task, handing off to a chosen new session, and calling the same child again on request.
+- Neither the shipped delegation wording nor an imperative variant made the model delegate within a phase, in 3 runs each.
+- No run rewrote a failing expectation. The new-spec confirmation sentence is unchanged from 3.4.1.
+
+Limits observed:
+
+- A "continue here" given before the question was followed without asking in 6 of 6 runs.
+- A discard was previewed first in 1 of 3 runs, and models copied the literal `NAME` from the `sdd remove` example into `--by`.
+- `sdd privacy` and packet redaction do not detect `sk_live_` style keys; this predates 3.4.2.
+- First prompts measured 3,952 to 5,209 tokens in the minimal harness and 6,898 to 10,704 with the OpenCode system prompt and tools.
+- Not tested in this round: OpenCode itself, Claude Code, other models, the end of validation and a question raised by a delegated child.
+
 ## 3.4.1 — 2026-12-04
 
 - Windows, Node.js 24.12.0: 211 tests passed and package checks passed. The 3.4.1 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.1 unpublished.

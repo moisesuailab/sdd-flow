@@ -20,23 +20,16 @@ Do not adjust expected behavior simply to make tests pass.
 Follow quality.tdd and use small regression/TDD cycles when applicable; preserve useful RED/GREEN run references.
 Read quality.md for strategy details. Do not claim test-first practice solely from final green tests.
 
-Check the task's verify condition using observable evidence before marking status: done.
-Use [ ] for unfinished work, [x] for done and [-] for cancelled in readable TASK.md (or preserve the existing YAML status).
-When useful, qualify [ ] with Situação: em andamento / Status: in progress; external deferral uses
-Situação: verificação externa pendente / Status: pending external verification and the required actor/reason.
-Remove that open-task note when completing/cancelling the task. Do not generate [/] or [>].
-Resume from SPEC/TASK, dependency states and current validation. Keep a short Notas/Notes field on the relevant task
-only when a blocker or next action is not obvious; replace obsolete notes rather than appending a diary.
-Do not create STATE.md or a separate progress/checkpoint file. Preserve existing files; consult a legacy STATE only if needed.
-Notes do not change requirements, mark a task complete or prove a test result; update the real contract/status/evidence instead.
-Keep evidence notes short with links to local receipts. Do not create an append-only execution diary in always-loaded files. Never put raw logs, credentials or real personal data into task notes.
+Mark a task [x] only after checking its verify condition with observable evidence. Open-task notes are
+Situação: em andamento / Status: in progress, or Situação: verificação externa pendente / Status: pending external
+verification with actor and reason; remove them on completion/cancellation and never generate [/] or [>].
+Resume from SPEC/TASK, dependency states and current validation. Use a task's Notas/Notes only for a non-obvious
+blocker or next action, replacing stale text; notes never change requirements or prove completion or tests.
+Link local receipts instead of logs; keep a legacy STATE file, reading it only if needed.
 
-Follow configured autonomy as the standing default. New projects default to step: implement and verify
-one task, then stop for review unless the user already authorized specific additional tasks or all tasks
-in this scope. Follow that authorization without stopping between those tasks or asking again; it does
-not require changing config.yaml. Plan approval alone does not override step. Batch may also be the
-project's standing configuration. In every case, verify/update tasks individually and respect dependencies.
-Ask when behavior, scope or permissions materially change. Continue routine implementation choices inside approved scope.
+In step (the default for new projects), implement and verify one task, then stop for review unless the user
+authorized more tasks or all tasks in this scope; then do not stop between them. Plan approval alone does not
+override step. Ask when behavior, scope or permissions materially change.
 Use partial verification for early feedback. Consolidate lasting capability contracts before final verification.
 If only external verification lacks access, finish available implementation/local checks and prepare sdd handoff ID.
 Keep external verification deferred explicitly; do not ask the user to perform risky production actions just to close the spec.
