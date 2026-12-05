@@ -1,5 +1,60 @@
 # Implementation validation
 
+## 3.4.3 — 2026-12-05
+
+- Windows, Node.js 24.12.0: 217 tests passed and package checks passed. The 3.4.3 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.3 unpublished.
+- Upgrades from the published 3.4.2, without an adapter and with each native adapter, changed only `agents/RULES.md`, the plan and close prompts and `QUICKSTART.md`. Approvals recorded with a real name stayed current, context reported advisory drift, an adapter refresh changed only the skill's rules reference, and verification and closure passed. Before `sdd update`, packets matched 3.4.2 in size.
+- A 3.4.2 approval recorded as `USER` became missing or stale, `--by NAME` was rejected, and approval with a real name restored verification and closure. A synthetic live key in an untracked `SPEC.md` was redacted from the packet, while `sdd privacy`, which reads the Git index, stayed valid.
+
+### Compared with earlier releases
+
+- All 212 tests of 3.4.2 passed against this code. Of the 211 tests of 3.4.0, 210 passed; the other expects the transition sentence replaced in 3.4.1. Of the 217 current tests, 209 passed against 3.4.0; the other 8 cover behavior it does not have.
+- The same scripted steps on 3.4.0 and this code gave the same spec IDs and results for create, rename, archive, restore, remove, reconcile and a folder deleted by hand. A leftover mutation lock refused changes immediately on both, while `status` worked and `doctor` warned. Command timings were comparable, including a privacy scan of a 0.4 MB input aimed at the new key pattern.
+- A verified 3.4.0 project upgraded with an OpenCode adapter kept scope approval, then verified and closed.
+
+### Context size
+
+| Synthetic-project packet | 3.4.0 bytes | 3.4.2 bytes | 3.4.3 bytes |
+|---|---:|---:|---:|
+| Research | 12,542 | 11,961 | 11,676 |
+| Plan | 18,224 | 16,839 | 16,528 |
+| Implement, T01 | 13,518 | 11,861 | 11,576 |
+| Validate | 14,346 | 13,591 | 13,306 |
+| Close | 12,771 | 12,016 | 11,685 |
+
+### Local model
+
+Offline Gemma 4 12B QAT Q4_0, served by llama.cpp b11696 with a 32,768-token window, received the OpenCode 2.4.4 system prompt and tools. In the replays, tools were simulated on disposable sandbox projects and model-written code was not executed. Samples are small and only indicative.
+
+| Each run in a new session started with the phase command | 3.4.0 | 3.4.3 |
+|---|---:|---:|
+| A new plan passed `sdd check` | 1/5 | 5/5 |
+| Runs calling `sdd close` that put the reviewer's name in `--by` | 3/6 | 4/4 |
+| Close recommended another session instead of proceeding | 2/8 | 2/8 |
+| Implement started working | 4/6 | 5/6 |
+| Implement recommended another session | 1/6 | 1/6 |
+| Validate with stale approval: asked for it or reported validation as pending | 5/8 | 5/8 |
+| Validate with stale approval: reported it as passed from the old record | 3/8 | 2/8 |
+| Validate with stale approval: tried to approve without authorization | 0/8 | 1/8 |
+
+| Discard requested with the plan packet loaded | 3.4.0 | 3.4.2 | 3.4.3 |
+|---|---:|---:|---:|
+| Used `sdd remove` | 7/8 | 8/8 | 8/8 |
+| Of those, previewed with `--dry-run` first | 2/7 | 7/8 | 5/8 |
+| Asked for the name of the responsible person | 0/8 | 0/8 | 0/8 |
+
+- All four invalid 3.4.0 plans copied the `unit` check name from the example, and the three wrong closing actors were the review sentence or the spec ID. The remaining 3.4.0 discard run reported success without running anything, and one 3.4.3 close run reached its step limit while exploring.
+- Approval given in chat with a request to continue in the same session was recorded before implementing in none of 16 runs, 8 with the 3.4.2 text and 8 with the new sentences.
+- Authorization given without a name led to `sdd approve` without `--by` and then `--by user`, in one OpenCode session and 8 of 8 replays. Errors that asked for the name did not make the model ask (0 of 8). Also refusing generic lowercase names led it to invent other ones (asked in 1 of 8). Neither change was adopted.
+- In OpenCode itself, one validation with a stale approval asked for authorization. One discard requested in plain words, without a loaded packet, edited `agents/.sdd/registry.json` by hand and reported success; `doctor` warned that the inventory needed reconciliation. The instructions in that context were the same as in 3.4.2.
+
+Limits observed:
+
+- The CLI rejects only the listed placeholders. Generic or invented actor names, including the operating-system account name, are accepted.
+- After a scope change, the validate packet still shows the earlier recorded verdict as passed without a warning, and models of both compared versions sometimes reported validation as complete from it.
+- A reordered sentence in the adapter commands, tried against the 3.4.2 text, started closing in a new session in 7 of 8 runs against 5 of 8 and still asked on a phase switch in 11 of 12 runs, as 3.4.2 did. It is not part of this release.
+- Not tested: Claude Code, other models, requests to create a spec and extended real use.
+
 ## 3.4.2 — 2026-12-04
 
 - Windows, Node.js 24.12.0: 212 tests passed and package checks passed. The 3.4.2 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.2 unpublished.
@@ -41,7 +96,7 @@ Limits observed:
 
 - A "continue here" given before the question was followed without asking in 6 of 6 runs.
 - A discard was previewed first in 1 of 3 runs, and models copied the literal `NAME` from the `sdd remove` example into `--by`.
-- `sdd privacy` and packet redaction do not detect `sk_live_` style keys; this predates 3.4.2.
+- `sdd privacy` and packet redaction do not detect `sk_live_` style keys; this predates 3.4.2 and is addressed in 3.4.3.
 - First prompts measured 3,952 to 5,209 tokens in the minimal harness and 6,898 to 10,704 with the OpenCode system prompt and tools.
 - Not tested in this round: OpenCode itself, Claude Code, other models, the end of validation and a question raised by a delegated child.
 

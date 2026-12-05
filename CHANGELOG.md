@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.4.3 — 2026-12-05
+
+- Reject copied attribution placeholders before anything is recorded: `NAME`, `USER` or `NOME` in `--by`, and `REASON`, `TEXT`, `MOTIVO` or `TEXTO` in `--reason`, also when written inside angle brackets. Other values, including lowercase `user`, are accepted.
+- Treat a scope approval recorded with one of those actor placeholders as missing or stale. Its history is kept; approve the scope again with the responsible person's name.
+- Detect Stripe secret and restricted keys (`sk_live_`, `sk_test_`, `rk_live_` and `rk_test_`) in `sdd privacy` and packet redaction. Publishable `pk_` keys are not matched.
+- The Git privacy report states that unstaged changes and untracked files are not inspected.
+- The missing-approval error tells the agent to ask the user and wait unless the scope is already authorized, and no longer shows `--by NAME`.
+- Shorten the spec management rule and remove copyable `NAME`, `REASON` and `TEXT` examples from the rules, the plan and close prompts, the quick start and the revision example. `agents/RULES.md` goes from 6,662 to 6,377 bytes.
+- Upgrade note: from 3.4.2, `sdd update` changes `agents/RULES.md`, the plan and close prompts and `QUICKSTART.md`; a locally edited file is reported as a conflict and kept. Specs with an instruction baseline may report advisory context drift; approvals recorded with a real name stay current. Refresh an installed Claude Code or OpenCode adapter with `sdd harness <name>`; if `sdd status ID` then recommends `verify`, run `sdd verify ID`. A tracked live or test key now makes `sdd privacy` fail, including in CI.
+- The CLI cannot require a real name: generic or invented values are accepted, and local-model runs recorded `user` or other invented names when the user gave none. Check the recorded actor.
+
 ## 3.4.2 — 2026-12-04
 
 - Shorten the essential rules and the plan and implement prompts. `agents/RULES.md` goes from 7,920 to 6,662 bytes (7,417 in 3.4.0), the plan prompt from 6,670 to 5,777 and the implement prompt from 3,448 to 2,546.

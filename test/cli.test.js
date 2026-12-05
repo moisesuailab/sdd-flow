@@ -26,6 +26,39 @@ test('CLI exposes strict arguments, JSON diagnostics and nonzero check failure',
   }
 });
 
+test('copied attribution placeholders are rejected before recording approval, lifecycle changes or reviews', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const run = (command, ...args) => cli(root, [command, spec.id, ...args, '--json']);
+  const approved = run('approve', '--by', 'Moisés');
+  assert.equal(approved.status, 0, approved.stdout || approved.stderr);
+  const packet = run('context', '--record');
+  assert.equal(packet.status, 0, packet.stdout || packet.stderr);
+  const { context_id } = JSON.parse(packet.stdout);
+  const files = () => [...io.walk(root, spec.relative), 'agents/.sdd/registry.json'].map(file => [file, io.read(root, file)]);
+  const before = files();
+
+  const commands = [
+    ['approve', '--by', 'NAME'],
+    ['approve', '--by', 'USER'],
+    ['close', '--by', '<NAME>'],
+    ['cancel', '--reason', 'TEXT', '--by', 'Moisés'],
+    ['reopen', '--by', '<nome>', '--reason', 'Resume the spec.'],
+    ['archive', '--reason', '<reason>', '--by', 'Moisés'],
+    ['restore', '--by', 'NOME', '--reason', 'Restore the spec.'],
+    ['rename', '--reason', 'REASON', '--by', 'Moisés', '--name', 'renamed', '--dry-run'],
+    ['remove', '--reason', 'MOTIVO', '--by', 'Moisés'],
+    ['revise', '--reason', '<text>', '--by', 'Moisés'],
+    ['context', '--by', 'USER', '--reason', 'Reviewed.', '--acknowledge'],
+    ['verify', '--by', '<user>', '--context-id', context_id, '--reviewed-path', 'arithmetic.js'],
+  ];
+  for (const [command, flag, ...args] of commands) {
+    const rejected = run(command, flag, ...args);
+    assert.equal(rejected.status, 1, command + ': ' + (rejected.stdout || rejected.stderr));
+    assert.ok(JSON.parse(rejected.stdout).error.includes('Replace the placeholder in ' + flag), command);
+  }
+  assert.deepEqual(files(), before);
+});
+
 test('doctor shows progress in interactive use and keeps its JSON report and redirected output stable', t => {
   const { root } = fixture(t);
   const script = `

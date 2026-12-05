@@ -94,10 +94,10 @@ acceptance and tasks. Omit copied legends and empty optional sections; keep requ
 and real unresolved questions. Never invent content to fill a heading or copy these instructions into the spec.
 Planning creates the task list; implementation updates it. Do not cosmetically rewrite approved scope without reviewing its approval.
 Run sdd check ID and fix structural gaps. Explain the outcome, assumptions and material choices.
-When the user has authorized this scope, record it with sdd approve ID --by NAME; do not ask again for the same scope.
+Once authorized, use sdd approve ID with the user's name in --by. Do not ask again for the same scope.
 
 When an approved business rule or policy changes, update the contract and affected task definitions while
-preserving IDs. Run sdd revise ID --by NAME --reason REASON --dry-run to inspect impact, then record the revision.
+preserving IDs. Preview using sdd revise ID with --dry-run, --by and --reason; then record the revision.
 Affected completed tasks and their dependents are reopened; policy/prose changes may conservatively reopen all.
 Review and authorize the revised scope before continuing. Use a new linked spec for a separate deliverable.
 

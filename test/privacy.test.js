@@ -194,6 +194,52 @@ test('privacy scan inspects staged bytes and reports locations without secret sn
   assert.equal(response.stdout.includes(value), false);
 });
 
+test('privacy and context detect Stripe secret and restricted keys without redacting ordinary references', t => {
+  const { root, spec } = fixture(t);
+  const file = 'docs/billing.md';
+  const values = [
+    'sk_live_' + 'A9bQ7x'.repeat(4),
+    'sk_test_' + 'B2cR8yZ1'.repeat(2),
+    'rk_live_' + 'C3dS9z'.repeat(4),
+    'rk_test_' + 'D4eT0w'.repeat(4),
+  ];
+  const publicKey = 'pk_live_' + 'E5fU1v'.repeat(4);
+  const safe = ['The `sk_live_...` prefix identifies live keys.', 'The setting is `sk_live_environment`.', publicKey];
+  const original = ['# Billing', '', ...safe, ...values, ''].join('\n');
+  io.write(root, file, original);
+  spec.change.context = [file];
+  project.writeChange(root, spec);
+
+  const findings = values.map((_, index) => ({ path: file, line: 6 + index, kind: 'provider-token' }));
+  const scan = flags => {
+    const output = cli(root, ['privacy', ...flags, '--json']);
+    assert.equal(output.status, 1, output.stderr || output.stdout);
+    assert.deepEqual(JSON.parse(output.stdout).findings, findings);
+    for (const value of values) assert.equal((output.stdout + output.stderr).includes(value), false);
+  };
+  scan([]);
+
+  const output = cli(root, ['context', spec.id, '--phase', 'plan', '--json']);
+  assert.equal(output.status, 0, output.stderr || output.stdout);
+  const packet = JSON.parse(output.stdout);
+  assert.equal(packet.privacy.credentials_redacted, true);
+  for (const line of safe) assert.ok(packet.content.includes(line));
+  assert.ok(packet.content.includes(Array(values.length).fill('[REDACTED]').join('\n')));
+  for (const value of values) assert.equal((output.stdout + output.stderr).includes(value), false);
+  assert.equal(io.read(root, file), original);
+
+  git(root, ['init', '-q', '--template=']);
+  const untracked = cli(root, ['privacy', '--json']);
+  assert.equal(untracked.status, 0, untracked.stderr || untracked.stdout);
+  const indexed = JSON.parse(untracked.stdout);
+  assert.equal(indexed.indexed, true);
+  assert.deepEqual(indexed.findings, []);
+  assert.match(indexed.limitations, /excludes unstaged changes and untracked files/);
+  git(root, ['add', file]);
+  io.write(root, file, '# Clean working copy\n');
+  scan(['--staged']);
+});
+
 test('indexed privacy uses project paths and staged privacy also reports sensitive files elsewhere in the repository', t => {
   const { root } = fixture(t);
   const projectDir = 'packages/serviço local';

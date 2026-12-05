@@ -101,6 +101,24 @@ test('recoverable removal leaves application code intact and restore recovers th
   assert.notEqual(project.createSpec(root, 'new-work', 'light').id.split('-')[0], spec.id.split('-')[0]);
 });
 
+test('remove rejects copied names before changing the spec or its recorded actor', t => {
+  const { root, spec } = fixture(t);
+  const before = snapshot(root);
+  const remove = (by, ...flags) => cli(root, ['remove', spec.id, '--by', by, '--reason', author.reason, ...flags, '--json']);
+  for (const [by, flags] of [['NAME', []], [' NAME ', ['--permanent']], ['<name>', ['--dry-run']]]) {
+    const rejected = remove(by, ...flags);
+    assert.equal(rejected.status, 1, rejected.stderr || rejected.stdout);
+    assert.match(JSON.parse(rejected.stdout).error, /Replace the placeholder in --by/);
+    assert.deepEqual(snapshot(root), before);
+  }
+  const removed = remove('Moisés');
+  assert.equal(removed.status, 0, removed.stderr || removed.stdout);
+  const record = catalog.registry(root).records[spec.id];
+  assert.equal(record.removed.by, 'Moisés');
+  const [event] = io.walk(root, record.path + '/' + project.internal(spec, 'history'));
+  assert.equal(io.json(root, event).by, 'Moisés');
+});
+
 test('permanent removal retains historical closure and permits a consumer to perform its own fresh verification', async t => {
   const { root, spec } = fixture(t);
   approve(root, spec.id, 'Reviewer');

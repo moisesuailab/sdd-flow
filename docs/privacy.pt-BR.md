@@ -96,9 +96,9 @@ preparados no restante do repositório. Os caminhos são relativos ao projeto, c
 O comando respeita o índice usado pelo Git em hooks, inclusive nas worktrees vinculadas. Informa caminhos,
 linhas e categorias, sem exibir valores suspeitos. Saída 1 indica achados ou inspeção incompleta.
 
-Versionar os arquivos do workflow é opcional. Sem `--staged`, o comando verifica os arquivos aplicáveis
-do projeto no índice e o `.gitmodules` da raiz do repositório. Sem Git ou fora de um repositório, inspeciona
-os arquivos locais e ignora metadados `.git` sob `agents/skills/` e `docs/`.
+Git é opcional. Sem `--staged`, a auditoria lê os arquivos aplicáveis no índice e o `.gitmodules` da raiz.
+Alterações não preparadas e arquivos não rastreados ficam fora da inspeção. Fora do Git, o comando
+lê arquivos locais e ignora metadados `.git` sob `agents/skills/` e `docs/`.
 
 Para submódulos sob `agents/skills/` e `docs/`, a auditoria lê o commit registrado no índice com os objetos
 do repositório principal ou do submódulo inicializado. Se faltarem objetos, houver conflito no índice ou

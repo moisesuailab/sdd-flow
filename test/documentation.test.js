@@ -18,6 +18,13 @@ test('shipped rules and intake require confirming a new spec before creating it,
   assert.match(intake, /treat creation as scope approval/);
 });
 
+test('shipped lifecycle guidance does not offer literal actor or reason placeholders', t => {
+  const { root } = fixture(t);
+  for (const file of ['QUICKSTART.md', 'agents/RULES.md', 'agents/prompts/rpi-plan.md', 'agents/prompts/rpi-close.md']) {
+    assert.doesNotMatch(io.read(root, file), /--(?:by|reason) (?:NAME|USER|NOME|REASON|TEXT)\b/, file);
+  }
+});
+
 test('phase transitions preserve confirmation, new-session resumption and fresh delegation', t => {
   const { root, spec } = fixture(t);
   const entry = io.read(root, 'AGENTS.md').replace(/\s+/g, ' ');

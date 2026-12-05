@@ -45,7 +45,31 @@ test('scope approval survives execution status changes and becomes stale after n
   assert.equal(project.approvalValid(root, project.loadSpec(root, spec.id)), true);
   editMarkdown(root, spec.relative + '/SPEC.md', data => { data.requirements[0].description = 'Add only finite numbers.'; });
   assert.equal(project.approvalValid(root, project.loadSpec(root, spec.id)), false);
+  const result = check(root, spec.id, { phase: 'implement' });
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join('\n'), /Ask the user and wait unless this scope is authorized/);
+  assert.doesNotMatch(result.errors.join('\n'), /--by NAME/);
+});
+
+test('a copied actor in an older approval requires authorization without rewriting its history', t => {
+  const { root, spec } = fixture(t);
+  const approval = approve(root, spec.id, 'Reviewer');
+  const event = spec.relative + '/' + approval.snapshot;
+  io.writeJson(root, event, { ...io.json(root, event), by: 'NAME' });
+  const loaded = project.loadSpec(root, spec.id);
+  loaded.change.approval.by = 'NAME';
+  project.writeChange(root, loaded);
+  const original = io.read(root, event);
+
+  assert.equal(project.scopeDigest(root, loaded), approval.digest);
+  assert.equal(project.approvalValid(root, loaded), false);
   assert.equal(check(root, spec.id, { phase: 'implement' }).valid, false);
+
+  const recorded = approve(root, spec.id, 'Moisés');
+  assert.equal(recorded.digest, approval.digest);
+  assert.notEqual(recorded.snapshot, approval.snapshot);
+  assert.equal(check(root, spec.id, { phase: 'implement' }).valid, true);
+  assert.equal(io.read(root, event), original);
 });
 
 test('previously approved IDs cannot silently disappear', t => {

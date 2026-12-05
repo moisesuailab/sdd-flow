@@ -102,6 +102,7 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
   }
   const maximum = command === 'skills' ? 3 : ['init', 'doctor', 'privacy', 'update', 'docs', 'reconcile'].includes(command) ? 1 : 2;
   if (positionals.length > maximum) throw new Error('Unexpected positional arguments');
+  require('../lib/history').rejectPlaceholders(values.by, values.reason);
   const mutating = new Set(['init', 'docs', 'new', 'approve', 'revise', 'evidence', 'handoff', 'verify', 'close', 'reopen', 'cancel', 'update', 'migrate', 'harness', 'export', 'rename', 'archive', 'restore', 'remove', 'reconcile']);
   async function action() {
     switch (command) {

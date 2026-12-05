@@ -259,8 +259,8 @@ New approvals fingerprint policy text with LF endings. For older approvals recor
 the matching local snapshot can prove equivalence after a checkout changes the endings.
 
 Each approval retains a normative snapshot in .sdd/history/approval-*.json. Editing a rule or policy
-does not rewrite that prior snapshot. Use sdd revise ID --by NAME --reason TEXT --dry-run to inspect
-affected task states, then record the revision and authorize the new scope.
+does not rewrite that snapshot. Preview with sdd revise ID, --dry-run, and actual --by and --reason values.
+Review affected tasks, record the revision and obtain authorization for the new scope.
 Requirement/acceptance links determine local impact; policy, prose or reference changes may reopen all tasks.
 Dependent tasks are reopened transitively. The agent must still review semantic impact and update tests.
 
