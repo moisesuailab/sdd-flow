@@ -11,6 +11,8 @@ const project = require('../lib/project');
 const { context } = require('../lib/context');
 const { approve, check } = require('../lib/check');
 const lifecycle = require('../lib/verification');
+const progress = require('../lib/progress');
+const history = require('../lib/history');
 const { fixture, editMarkdown, editConfig, cli } = require('../test-support/project');
 
 test('automated verification executes actual regression tests and closes with archival', async t => {
@@ -48,6 +50,104 @@ test('source and acceptance changes invalidate prior verification rather than re
   await lifecycle.verify(root, spec.id);
   editMarkdown(root, spec.relative + '/SPEC.md', data => { data.acceptance[0].description = 'New expected behavior.'; });
   assert.throws(() => lifecycle.currentReceipt(root, project.loadSpec(root, spec.id)), /stale/);
+});
+
+test('a success record that no longer matches the inputs is marked in packets and status', async t => {
+  const { root, spec } = fixture(t);
+  approve(root, spec.id, 'Reviewer');
+  await lifecycle.verify(root, spec.id);
+  const saved = io.json(root, project.receiptFile(spec));
+  assert.match(saved.note, /run sdd status /);
+  assert.equal(io.json(root, spec.relative + '/' + project.internal(spec, 'runs/' + saved.run_id + '/receipt.json')).note, undefined);
+  assert.match(io.read(root, spec.relative + '/VALIDATION.md'), /`sdd status /);
+  const packet = phase => context(root, spec.id, { phase });
+  const assertMarked = (phase, marked) => {
+    const { recorded_verification: record, warnings } = packet(phase);
+    assert.equal(record.verdict, 'passed', phase);
+    assert.equal(record.current, marked ? false : undefined, phase);
+    assert.equal(record.acceptance_verified, !marked, phase);
+    assert.equal(warnings.some(item => item.startsWith('Recorded verification is outdated')), marked, phase);
+  };
+  const assertStatus = (next_action, verification) => {
+    const current = project.loadSpec(root, spec.id);
+    const result = progress.next(root, current, project.approvalValid(root, current));
+    assert.equal(result.next_action, next_action);
+    assert.equal(result.verification, verification);
+  };
+  assertMarked('validate', false);
+  assertMarked('close', false);
+  assertStatus('review-verification', undefined);
+
+  io.write(root, 'arithmetic.js', io.read(root, 'arithmetic.js') + '// Edited after verification.\n');
+  assertMarked('validate', true);
+  assertMarked('close', true);
+  assertMarked('implement', false);
+  assertStatus('verify', 'outdated');
+
+  await lifecycle.verify(root, spec.id);
+  assertMarked('validate', false);
+  editMarkdown(root, spec.relative + '/SPEC.md', data => { data.acceptance[0].description = 'New expected behavior.'; });
+  assertMarked('validate', true);
+  assertStatus('review-scope', 'outdated');
+
+  approve(root, spec.id, 'Reviewer');
+  await lifecycle.verify(root, spec.id);
+  lifecycle.close(root, spec.id, { by: 'Reviewer', note: 'No lasting contract changed.' });
+  io.write(root, 'arithmetic.js', io.read(root, 'arithmetic.js') + '// Later work.\n');
+  assertMarked('close', false);
+});
+
+test('an unapproved scope says to ask before editing, in the implementation packet and targeted status', t => {
+  const { root, spec } = fixture(t);
+  const warned = phase => context(root, spec.id, { phase }).warnings.some(item => item.startsWith('Scope is not approved:'));
+  const hint = () => {
+    const current = project.loadSpec(root, spec.id);
+    return progress.next(root, current, project.approvalValid(root, current)).record_approval;
+  };
+  assert.equal(warned('implement'), true);
+  assert.equal(warned('plan'), false);
+  assert.equal(warned('validate'), false);
+  assert.match(hint(), /sdd approve .*Editing files does not approve/);
+  approve(root, spec.id, 'Reviewer');
+  assert.equal(warned('implement'), false);
+  assert.equal(hint(), undefined);
+  editConfig(root, config => { config.approval = 'optional'; });
+  editMarkdown(root, spec.relative + '/SPEC.md', data => { data.requirements[0].description = 'Add only finite numbers.'; });
+  assert.equal(warned('implement'), false);
+  assert.equal(hint(), undefined);
+});
+
+test('the close packet of an open change says that running the phase does not authorize closing', async t => {
+  const { root, spec } = fixture(t);
+  const warned = phase => context(root, spec.id, { phase }).warnings.some(item => item.startsWith('Running this phase does not authorize closing'));
+  approve(root, spec.id, 'Reviewer');
+  await lifecycle.verify(root, spec.id);
+  assert.equal(warned('close'), true);
+  assert.equal(warned('validate'), false);
+  assert.throws(() => lifecycle.close(root, spec.id), /has not authorized closing/);
+  lifecycle.close(root, spec.id, { by: 'Reviewer', note: 'No lasting contract changed.' });
+  assert.equal(warned('close'), false);
+});
+
+test('approval and closure need a person, not a role or tool label, and earlier records stay valid', t => {
+  const { root, spec } = fixture(t);
+  const manifest = () => io.read(root, spec.relative + '/change.yaml');
+  const before = manifest();
+  const generic = ['user', 'The User', 'User approved the scope in the conversation.', 'usuário', 'Revisor', 'agent', 'AI-Agent',
+    'system', 'automated', 'me', 'gemma_local', 'Gemma-4', 'llama-3-70b-instruct'];
+  for (const by of generic) {
+    assert.throws(() => approve(root, spec.id, by), /does not name a person/, by);
+    assert.throws(() => lifecycle.close(root, spec.id, { by }), /does not name a person/, by);
+  }
+  assert.equal(manifest(), before);
+  for (const by of ['Reviewer', 'Responsável', 'Moisés', 'Gemma', 'Claude', 'Usha', 'Meg', 'Ai', 'MUTANTE']) {
+    assert.doesNotThrow(() => history.requireNamedActor(by), by);
+  }
+  approve(root, spec.id, 'Reviewer');
+  const recorded = project.loadSpec(root, spec.id);
+  recorded.change.approval.by = 'user';
+  project.writeChange(root, recorded);
+  assert.equal(project.approvalValid(root, project.loadSpec(root, spec.id)), true);
 });
 
 test('verification skips Git submodule metadata but binds the checked-out source', async t => {

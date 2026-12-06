@@ -59,6 +59,15 @@ test('copied attribution placeholders are rejected before recording approval, li
   assert.deepEqual(files(), before);
 });
 
+test('an approval without --by records nothing and sends an unauthorized caller back to the user', t => {
+  const { root, spec } = fixture(t, { format: 'markdown' });
+  const before = io.read(root, spec.relative + '/change.yaml');
+  const bare = cli(root, ['approve', spec.id, '--json']);
+  assert.equal(bare.status, 1);
+  assert.equal(JSON.parse(bare.stdout).error, 'Nothing recorded. If the user has not authorized this scope, ask them and wait. If they already did, repeat with --by.');
+  assert.equal(io.read(root, spec.relative + '/change.yaml'), before);
+});
+
 test('doctor shows progress in interactive use and keeps its JSON report and redirected output stable', t => {
   const { root } = fixture(t);
   const script = `

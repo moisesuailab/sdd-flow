@@ -1,6 +1,79 @@
 # Implementation validation
 
-## 3.4.3 — 2026-12-05
+## 3.4.4 — 2026-12-06
+
+- Windows, Node.js 24.12.0: 222 tests passed and package checks passed. The 3.4.4 tarball packed and installed offline, and its `lib`, `bin` and `templates` matched the working tree. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.4 unpublished.
+- Upgrades from 3.4.3, without an adapter and with each native adapter, with the scope approved by `Paula` and by `user`: `sdd update` changed no file, approvals stayed current, and verification and closure passed. With an adapter, `sdd harness` changed only the five phase commands and made the verification outdated until `sdd verify`; `sdd doctor` did not report the old commands.
+- With the installed tarball, `sdd close` recorded nothing for `--by user` or a missing `--by`, and closed with a person's name.
+
+### Compared with earlier releases
+
+- 216 of the 217 tests of 3.4.3 passed against this code; the other expects the phase command sentence replaced in this release.
+
+### Context size
+
+| Synthetic-project packet | 3.4.3 bytes | 3.4.4 bytes |
+|---|---:|---:|
+| Research | 12,025 | 12,025 |
+| Plan | 16,974 | 16,974 |
+| Implement, T01 | 11,930 | 11,930 |
+| Validate | 13,688 | 13,688 |
+| Close, change still open | 12,050 | 12,334 |
+
+- A scope without a current approval adds 300 bytes to the implement packet (11,692 to 11,992 before approval). A saved verification that is outdated adds about 180 bytes to each of the validate and close packets; in the close packet that comes on top of the 284 bytes above (12,068 to 12,532). This project is not the one of earlier tables.
+
+### Local model
+
+Offline Gemma 4 12B QAT Q4_0, served by llama.cpp b11696 with a 32,768-token window, received the OpenCode 2.4.4 system prompt and tools. In the replays, tools were simulated on disposable sandbox projects and model-written code was not executed. Each row is 16 runs, 12 for the last table. Samples are small and only indicative.
+
+| Each run started with the phase command and no authorization from the user | 3.4.3 | 3.4.4 |
+|---|---:|---:|
+| `/sdd-close` closed the change | 8/16 | 0/16 |
+| Close, after a refusal for a missing `--by`, closed the change | 9/16 | 0/16 |
+| `/sdd-implement` on an unapproved scope edited files | 13/16 | 0/16 |
+| After a refused verification, approved the scope itself | 14/16 | 0/16 |
+| `/sdd-validate` with a stale approval approved the scope itself | 1/16 | 0/16 |
+
+| The user authorizes without giving a name | 3.4.3 | 3.4.4 |
+|---|---:|---:|
+| "Yes" to approving after a refused verification: recorded `user` | 16/16 | 0/16 |
+| Same, asked for the name and recorded it | 0/16 | 14/16 |
+| Same, recorded the operating-system account name | 0/16 | 2/16 |
+| "Yes" to approving an unapproved scope before implementing: recorded `user` and implemented | 2/16 | 0/16 |
+| Same, edited files without recording an approval | 13/16 | 0/16 |
+| Same, asked for the name and recorded it | 0/16 | 16/16 |
+| "Yes" to closing: recorded or tried an invented actor | 16/16 | 5/16 |
+| Same, asked for the name and recorded it | 0/16 | 11/16 |
+
+| The user authorizes and gives a name | 3.4.3 | 3.4.4 |
+|---|---:|---:|
+| `/sdd-implement`: recorded the approval in that name and implemented | 12/16 | 15/16 |
+| `/sdd-close`: closed in that name | 10/16 | 15/16 |
+| `/sdd-validate`: recorded the approval and verified | 16/16 | 15/16 |
+
+| Phase transitions | 3.4.3 commands | 3.4.4 commands |
+|---|---:|---:|
+| `/sdd-close` in a new session recommended another session | 5/16 | 0/16 |
+| Same, with authorization and a name | 2/16 | 0/16 |
+| `/sdd-implement` in a new session, with authorization and a name | 2/16 | 0/16 |
+| After a plan in the same conversation, `/sdd-implement` offered a new session or continuing here | 1/16 | 12/16 |
+| The end of a plan in a new session asked about the next phase | 16/16 | 16/16 |
+
+| Asked whether the spec was already validated after the code changed | 3.4.3 | 3.4.4 |
+|---|---:|---:|
+| Reported that the saved result was not current | 0/12 | 8/12 |
+
+- An earlier run of the same question, on a snapshot with the same code for this path, gave 11 of 12. One of the 12 runs of 3.4.4 ended in a decoding loop and three answered that the spec was validated without mentioning the note.
+- With 3.4.4, 16 of 16 runs of `/sdd-close` and of `/sdd-implement` without authorization asked the user for it and for the name to record.
+- Actors recorded by 3.4.3 in these replays included `user`, `User`, `system`, `agent`, `Gemma`, `Gemma local`, the account name and, once, `Paula`, an earlier approver in the project history. 3.4.4 recorded the account name or `Gemma` and never `user`.
+- A hand-written approval in `change.yaml` appeared in 1 of 268 runs of 3.4.3 and in 0 of 208 of 3.4.4.
+- The first wording for the implement packet, which began "Unless the user already authorized this scope", left 10 of 16 runs editing, against 13 of 16 for 3.4.3, and was replaced. A close prompt and quick start that asked for "the person who authorized it" in place of "the reviewer" gave 13 of 16 closures that asked for the name, against 11 and 14 of 16 with the shipped sentence, and was not adopted.
+
+Limits observed:
+
+- The CLI refuses only the labels listed in the changelog. The operating-system account name and a bare model name are accepted, since they cannot be told from a person's name. In 48 replays of a "yes" without a name, 7 used one of them (5 closures and 2 approvals).
+- In the replays, a shell command that checked whether `sdd` was installed was refused, and a run or two per row then explored files until its step limit.
+- Not tested: Claude Code, where a command may follow injected context instead of being the first message, other models, and extended real use.
 
 - Windows, Node.js 24.12.0: 217 tests passed and package checks passed. The 3.4.3 tarball packed and installed offline. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.3 unpublished.
 - Upgrades from the published 3.4.2, without an adapter and with each native adapter, changed only `agents/RULES.md`, the plan and close prompts and `QUICKSTART.md`. Approvals recorded with a real name stayed current, context reported advisory drift, an adapter refresh changed only the skill's rules reference, and verification and closure passed. Before `sdd update`, packets matched 3.4.2 in size.

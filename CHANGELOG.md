@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.4.4 — 2026-12-06
+
+- Warn before the two steps that need the user. An implement packet for a scope without a current approval now says that running the phase is not approval: do not edit, ask the user to approve and give the name to record, then wait. A close packet for an open change says that running the phase does not authorize closing. `sdd status ID` adds `record_approval` while the scope waits for approval, because some models wrote the approval into `change.yaml` by hand, which the CLI never accepted. Packets grow by 300 bytes (implement without approval) and 284 bytes (open close); other packets are unchanged.
+- `sdd approve` and `sdd close` refuse a `--by` that is a role or tool label and record nothing: `user`, `the user ...`, `me`, `human`, `agent`, `assistant`, `system`, `automated`, `Revisor`, `ChatGPT`, their Portuguese equivalents and local model names followed by `local` or a number, such as `Gemma 4`. The error asks the agent to request the user's authorization and name and not to take one from paths or accounts. A missing `--by` now says nothing was recorded and gets the same instruction. Approvals and closures already recorded stay valid. Names such as `Reviewer` or `Responsável`, an account name and a bare model name are still accepted.
+- Mark a recorded verification as a past run. `.sdd/verification.json` and `VALIDATION.md` say so. When code, configuration or contract changed after a passed or limited run, validate and close packets show `current: false` with a warning, `acceptance_verified` is false and `sdd status ID` reports `verification: outdated`. Closure still requires a current receipt.
+- Native phase commands: a command that is the user's first message says the session is already new and not to ask where to run the phase. After other work in the conversation, the phase switch still waits for the user's answer.
+- Upgrade note: from 3.4.3, `sdd update` changes no file, and approvals and closures recorded under any name stay valid. The phase commands change only when an installed Claude Code or OpenCode adapter is refreshed with `sdd harness <name>`; `sdd doctor` does not report them as outdated. If `sdd status ID` then recommends `verify`, run `sdd verify ID`.
+- The CLI cannot know who authorized or block edits. In 48 local-model replays of a "yes" without a name (closure, approval to verify, approval to implement), 7 used the account name or the model's name instead of asking; none recorded `user`. Check the recorded actor.
+
 ## 3.4.3 — 2026-12-05
 
 - Reject copied attribution placeholders before anything is recorded: `NAME`, `USER` or `NOME` in `--by`, and `REASON`, `TEXT`, `MOTIVO` or `TEXTO` in `--reason`, also when written inside angle brackets. Other values, including lowercase `user`, are accepted.

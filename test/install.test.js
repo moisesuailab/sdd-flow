@@ -228,7 +228,7 @@ test('native adapters activate commands/skills without overwriting unrelated set
       const command = io.read(root, prefix + '/commands/sdd-' + phase + '.md');
       assert.ok(command.includes(`Run only the ${phase} phase.`));
       assert.match(command, /wait for the user to answer, even if they requested the next phase directly or in advance/);
-      assert.match(command, /Start directly in a new session opened for this phase/);
+      assert.match(command, /If this command is the first user message, this is already the new session: do not ask where to run this phase/);
     }
     const implementation = io.read(root, prefix + '/commands/sdd-implement.md');
     assert.match(implementation, /next_task and next_action from sdd status/);

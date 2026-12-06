@@ -265,6 +265,7 @@ Requirement/acceptance links determine local impact; policy, prose or reference 
 Dependent tasks are reopened transitively. The agent must still review semantic impact and update tests.
 
 New readable specs retain .sdd/runs/RUN_ID/receipt.json; .sdd/verification.json is the local current view. Output logs are opt-in (privacy.store_logs), heuristically redacted and local-only. Old root-level paths remain supported for unconverted specs.
+The current view and VALIDATION.md describe a past run and say so; archived receipts have no such note. Targeted `sdd status` adds `verification: outdated` when a saved success no longer matches the inputs.
 These historical records are not loaded automatically into context.
 For an unreadable current receipt, preserve the damaged file and use `VALIDATION.md` and local run history
 to confirm which archived receipt to restore. Restore the copy from the same run, then run verification again.

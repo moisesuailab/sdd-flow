@@ -108,6 +108,8 @@ depois de revisá-lo. Implemente e rode `sdd verify ID`. Sem suíte automatizada
 inspeção pode ser verificado com `sdd evidence ID`: execute o cenário, preencha o arquivo indicado e rode
 `sdd verify ID --evidence CAMINHO`. Para encerrar, use `sdd close ID --by "Seu nome"`; inclua `--note` se nenhum
 contrato de capacidade foi selecionado. `--archive` move a spec encerrada para o histórico.
+Em `approve` e `close`, `--by` identifica a pessoa que autorizou: rótulos como `user`, `agent`, `system` ou o nome
+de um modelo local são recusados. Aprovações e fechamentos já registrados continuam válidos.
 
 ### Análise de impacto e regressões
 
@@ -497,7 +499,9 @@ no histórico local. Se esse registro faltar e o CLI pedir nova aprovação, rev
 com `sdd approve ID --by "Seu nome"`; `approve` preserva os estados das tarefas.
 
 Para retomar uma mudança, rode `sdd status ID`. `next_action: verify` pede uma verificação quando o recibo
-está ausente ou ficou obsoleto; `review-verification` indica um recibo vigente para revisão. Atualizar
+está ausente ou ficou obsoleto; `review-verification` indica um recibo vigente para revisão.
+`verification: outdated` avisa que o último sucesso salvo não vale para o código ou contrato atual, mesmo que
+`VALIDATION.md` ainda registre aquela execução; os pacotes de `validate` e `close` trazem o mesmo aviso. Atualizar
 apenas o CLI mantém o recibo quando os inputs são os mesmos. Se uma atualização do `AGENTS.md` de entrada ou
 de outros arquivos cobertos pelo recibo tornar o resultado obsoleto, rode `sdd verify ID` de novo; a aprovação continua
 válida se o escopo e as políticas permanecerem iguais.
