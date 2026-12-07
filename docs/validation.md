@@ -1,5 +1,13 @@
 # Implementation validation
 
+## 3.4.5 — 2026-12-07
+
+- Windows, Node.js 24.12.0: 225 tests passed and package checks passed. The 3.4.5 tarball packed and installed offline, and its `lib`, `bin` and `templates` matched the working tree. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.5 unpublished.
+- The tarball differs from the published 3.4.4 in `bin/cli.js`, `lib/install.js`, both READMEs, `docs/distribution.md` and `docs/usage.pt-BR.md`. The context code, templates and adapter generator are byte-identical, so packets, prompts and adapter text are those of 3.4.4 and no local-model run was made. 221 of the 222 tests of 3.4.4 passed against this code; the other expects no adapter warning for an adapter whose phase command is older than the CLI, which is what this release reports.
+- Upgrades with the published 3.4.3 and 3.4.4 packages, without an adapter and with each native adapter, scope approved by `Paula`. From 3.4.3: `sdd doctor` reported five differing files for each adapter and nothing without one, `sdd update` changed no file and left the warning, `sdd harness` listed the five phase commands, cleared the warning and made the verification outdated until `sdd verify`, and closure then passed. From 3.4.4: no warning, and `sdd harness` changed nothing.
+- On a project whose `agents/config.yaml` has other keys, `sdd init`, `sdd init --json`, `sdd update` and `sdd update --dry-run` exited 1 with the error, wrote nothing and left the file as it was; `--version`, `--help` and an unknown option behaved as before. In a project that already had an inventory and such a file, moving it and running `sdd update` created a schema 2 config.
+- Claude Code 2.1.337, disposable project with the claude-code adapter and `{"skillOverrides": {"sdd-flow": "user-invocable-only", "sdd-plan": "off"}}` in `.claude/settings.local.json`: the model's Skill call for `sdd-flow` was refused, a typed `/sdd-flow` ran, `/sdd-plan` was refused and `sdd-plan` was not registered; without the setting the model loaded the skill. Claude Code 2.1.118 ignored the setting. One run each; OpenCode was not run.
+
 ## 3.4.4 — 2026-12-06
 
 - Windows, Node.js 24.12.0: 222 tests passed and package checks passed. The 3.4.4 tarball packed and installed offline, and its `lib`, `bin` and `templates` matched the working tree. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.4 unpublished.

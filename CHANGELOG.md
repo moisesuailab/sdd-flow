@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.4.5 — 2026-12-07
+
+- `sdd init` and `sdd update` refuse an `agents/config.yaml` that is not an sdd-flow schema 2 config when the project has no installation inventory, and stop before writing anything. Before, the install kept the other file and every later command failed with "Unsupported config schema_version". Every sdd-flow config since 2.0.0 is schema 2 and a project with an inventory is not checked, so existing projects are unaffected. To use sdd-flow there, move the other file and run the command again.
+- `sdd doctor` warns when the phase commands or the workflow skill of an installed Claude Code or OpenCode adapter differ from the text this CLI generates, for example `claude-code: 5 adapter files differ from this CLI version; rerun sdd harness claude-code`. It compares text, not version numbers, so a release that leaves them unchanged raises no warning. A file with local edits keeps its own warning.
+- Document how to stop the model from loading the generated skill or commands on its own without editing generated files (`docs/distribution.md`): `skillOverrides` in Claude Code 2.1.129 or newer, and permission rules on the `skill` action in OpenCode. A refresh with `sdd harness` changes files outside `agents/` and can make a saved verification outdated.
+- Upgrade note: from 3.4.4, `sdd update` and `sdd harness` change no file, and packets, prompts and adapter text are the same. From 3.4.3 or earlier, `sdd doctor` now reports the five phase commands of an installed adapter; refresh them with `sdd harness <name>` and, if `sdd status ID` then recommends `verify`, run `sdd verify ID`.
+- The new check compares the phase commands and the skill only. OpenCode's permission rules come from its documentation and were not tried in a session.
+
 ## 3.4.4 — 2026-12-06
 
 - Warn before the two steps that need the user. An implement packet for a scope without a current approval now says that running the phase is not approval: do not edit, ask the user to approve and give the name to record, then wait. A close packet for an open change says that running the phase does not authorize closing. `sdd status ID` adds `record_approval` while the scope waits for approval, because some models wrote the approval into `change.yaml` by hand, which the CLI never accepted. Packets grow by 300 bytes (implement without approval) and 284 bytes (open close); other packets are unchanged.

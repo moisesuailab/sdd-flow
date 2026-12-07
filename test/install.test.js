@@ -33,6 +33,45 @@ test('init preserves existing user instructions/config and repeated installation
   assert.equal(project.config(root).autonomy, 'batch');
 });
 
+test('init and update refuse a config.yaml from another tool before writing anything', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-foreign-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const foreign = 'model: gpt\ntemperature: 0.2\n';
+  io.write(root, 'agents/config.yaml', foreign);
+  io.write(root, 'agents/planner.py', 'def plan():\n    return 1\n');
+  for (const attempt of [() => install(root), () => install(root, { update: true }), () => install(root, { update: true, dryRun: true })]) {
+    assert.throws(attempt, /not an sdd-flow schema 2 config/);
+  }
+  for (const args of [['init'], ['update'], ['update', '--dry-run']]) {
+    const result = cli(root, [...args, '--json']);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(JSON.parse(result.stdout).error, /not an sdd-flow schema 2 config/);
+  }
+  assert.equal(io.read(root, 'agents/config.yaml'), foreign);
+  assert.deepEqual(fs.readdirSync(io.resolve(root, 'agents')).sort(), ['config.yaml', 'planner.py']);
+  assert.equal(io.exists(root, 'AGENTS.md'), false);
+  for (const unreadable of ['', '- model\n', 'schema_version: [\n', 'schema_version: "2"\n']) {
+    io.write(root, 'agents/config.yaml', unreadable);
+    assert.throws(() => install(root), /not an sdd-flow schema 2 config/);
+  }
+});
+
+test('the foreign config check leaves projects with a schema 2 config or an inventory alone', t => {
+  const { root } = fixture(t);
+  fs.unlinkSync(io.resolve(root, 'agents/.sdd/installed.json'));
+  assert.doesNotThrow(() => install(root));
+  assert.ok(io.exists(root, 'agents/.sdd/installed.json'));
+  io.write(root, 'agents/config.yaml', 'schema_version: 3\n');
+  assert.doesNotThrow(() => install(root, { update: true }));
+  assert.equal(io.read(root, 'agents/config.yaml'), 'schema_version: 3\n');
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-bare-'));
+  t.after(() => fs.rmSync(bare, { recursive: true, force: true }));
+  io.write(bare, 'agents/planner.py', 'def plan():\n    return 1\n');
+  assert.doesNotThrow(() => install(bare));
+  assert.equal(io.read(bare, 'agents/planner.py'), 'def plan():\n    return 1\n');
+  assert.equal(project.config(bare).schema_version, 2);
+});
+
 test('updates preflight conflicts and only replace customized core with explicit backup', t => {
   const { root } = fixture(t);
   const original = io.read(root, 'agents/RULES.md');
@@ -133,7 +172,9 @@ test('CLI upgrades older byte-hash inventories and keeps scope approval in clean
     git(checkouts, ['clone', '-q', '--local', '--no-hardlinks', '-c', 'core.eol=lf', '-c', 'core.autocrlf=' + (label === 'crlf'), root, clone]);
     assert.equal(io.read(clone, 'agents/RULES.md').match(/\r?\n/)[0], eol);
     const health = sdd(clone, ['doctor']);
-    assert.doesNotMatch(health.warnings.join('\n'), /local edits|rerun sdd harness/i);
+    assert.doesNotMatch(health.warnings.join('\n'), /local edits/i);
+    assert.deepEqual(health.warnings.filter(warning => /rerun sdd harness/i.test(warning)),
+      ['opencode: 1 adapter file differs from this CLI version; rerun sdd harness opencode']);
     const preview = sdd(clone, ['update', '--dry-run']);
     assert.deepEqual(preview.conflicts, []);
     assert.equal(preview.files.find(file => file.path === 'agents/RULES.md').action, 'update');
@@ -253,6 +294,29 @@ test('native adapters activate commands/skills without overwriting unrelated set
   assert.equal(io.read(root, '.claude/commands/sdd-personal.md'), 'Keep my custom command.');
   assert.equal(io.read(root, '.claude/commands/sdd-plan.md'), 'Local customized wrapper.');
   assert.equal(io.read(root, 'CLAUDE.md'), '# Existing Claude instructions\r\n');
+});
+
+test('doctor counts adapter files that differ from the CLI once per adapter and stops after a refresh', t => {
+  const { root } = fixture(t);
+  harness(root, 'claude-code');
+  harness(root, 'opencode');
+  const inventory = io.json(root, 'agents/.sdd/adapters.json');
+  for (const file of ['.claude/commands/sdd-plan.md', '.claude/skills/sdd-flow/SKILL.md']) {
+    io.write(root, file, io.read(root, file).replace('\n---\n', '\nolder wording\n---\n'));
+    inventory['claude-code'][file].hash = io.hash(io.normalizeLineEndings(io.read(root, file)));
+  }
+  io.writeJson(root, 'agents/.sdd/adapters.json', inventory);
+  const differing = () => doctor(root).warnings.filter(warning => /from this CLI version/.test(warning));
+  assert.deepEqual(differing(), ['claude-code: 2 adapter files differ from this CLI version; rerun sdd harness claude-code']);
+  harness(root, 'claude-code');
+  assert.deepEqual(differing(), []);
+  assert.deepEqual(doctor(root).warnings.filter(warning => /rerun sdd harness|local edits/.test(warning)), []);
+  const edited = '.claude/commands/sdd-close.md';
+  io.write(root, edited, io.read(root, edited) + 'Team rule.\n');
+  const report = doctor(root);
+  assert.equal(report.valid, true);
+  assert.deepEqual(report.warnings.filter(warning => /local edits|from this CLI version/.test(warning)),
+    ['claude-code: adapter file has local edits: ' + edited]);
 });
 
 test('removing an adapter restores the original entry point in LF and CRLF checkouts', t => {

@@ -246,6 +246,7 @@ async function main(argv = process.argv.slice(2), root = process.cwd()) {
       case 'export': return adapters.exportBundle(root, first, values.out);
     }
   }
+  if (command === 'init' || command === 'update') installation.refuseForeignConfig(root); // before the lock creates files
   const writes = mutating.has(command) || (command === 'skills' && first === 'migrate') ||
     (command === 'context' && (values.record || values.acknowledge));
   const privacy = require('../lib/privacy');

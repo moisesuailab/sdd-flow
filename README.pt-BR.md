@@ -394,7 +394,8 @@ sdd doctor
 ```
 
 Se usa adaptador, atualize seus pontos de entrada com `sdd harness claude-code` ou `sdd harness opencode`;
-use `--dry-run` para conferir a prévia. Antes de retomar uma mudança, rode `sdd status ID`.
+use `--dry-run` para conferir a prévia. O `sdd doctor` avisa quando um adaptador difere da versão do CLI.
+Antes de retomar uma mudança, rode `sdd status ID`.
 Se a atualização dos arquivos copiados alterou inputs do recibo, `next_action: verify` orienta a verificar
 de novo. Atualizar apenas o CLI preserva um recibo vigente quando os inputs continuam iguais.
 

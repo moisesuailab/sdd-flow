@@ -29,6 +29,19 @@ separator lines when the inventory does not record which whitespace the adapter 
 These adapters install knowledge entry points, not a sandbox or permissions policy.
 Use the tool's native controls to enforce execution permissions.
 
+## Automatic loading and refresh
+
+The model may load the generated skill on its own, and in Claude Code the phase commands as well.
+Do not edit the generated files to change that: `sdd harness` stops on a file with local edits.
+Use the tool's own controls instead. In Claude Code 2.1.129 or newer (older versions ignore it), `skillOverrides`
+in `.claude/settings.local.json` (or the `/skills` menu) sets each name to `on`, `name-only`, `user-invocable-only`
+or `off`. `{"skillOverrides": {"sdd-flow": "user-invocable-only", "sdd-plan": "off"}}` hides the skill from the model
+while keeping `/sdd-flow`, and removes `sdd-plan`. OpenCode controls skills with permission rules on its `skill` action.
+
+`sdd doctor` warns when an adapter's commands or skill differ from the installed CLI version.
+Rerun `sdd harness <name>`, previewing with `--dry-run`. The files live outside `agents/`, so a refresh can make
+a saved verification outdated, and `sdd status ID` then asks for `sdd verify ID`.
+
 ## Export a directory
 
 ~~~sh

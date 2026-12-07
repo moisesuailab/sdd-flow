@@ -491,7 +491,8 @@ conflito e são preservadas. Um bloco desconhecido em `AGENTS.md` também é pre
 Use `--replace-managed` após revisar a prévia e acomodar as regras do projeto.
 Na prévia do adaptador, `changes` lista os arquivos a criar ou atualizar; `inventory_changed` indica
 se o registro de propriedade precisa ser atualizado. Se `changes` estiver vazio e `inventory_changed` for
-`false`, o adaptador já está atualizado. Use `sdd doctor --summary` quando bastarem avisos e erros.
+`false`, o adaptador já está atualizado. O `sdd doctor` também avisa quando comandos ou skill do adaptador diferem da
+versão do CLI. Use `sdd doctor --summary` quando bastarem avisos e erros.
 
 Novas aprovações tratam LF e CRLF como equivalentes nas políticas, mesmo quando os dois aparecem no mesmo
 arquivo. Para uma aprovação antiga que já misturava os dois estilos, o CLI pode usar a cópia original do escopo

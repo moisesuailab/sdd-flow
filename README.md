@@ -407,7 +407,8 @@ sdd doctor
 ```
 
 If you use a native adapter, refresh it with `sdd harness claude-code` or `sdd harness opencode`;
-use `--dry-run` to preview it. Run `sdd status ID` before resuming an active change.
+use `--dry-run` to preview it. `sdd doctor` warns when an adapter differs from the CLI version.
+Run `sdd status ID` before resuming an active change.
 If copied workflow files changed inputs covered by a receipt, `next_action: verify` tells you to run
 verification again. A CLI-only upgrade keeps a current receipt when its inputs are unchanged.
 
