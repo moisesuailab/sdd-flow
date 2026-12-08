@@ -215,7 +215,7 @@ test('an unreadable receipt leaves context available and points to the history w
   assert.equal(run(close).closure.run_id, rerun.run_id);
 });
 
-test('published tarball contains a runnable CLI, maintained parser and native exports', { timeout: 60000 }, t => {
+test('published tarball contains a runnable CLI, maintained parser and native exports', { timeout: 240000 }, t => {
   const repository = path.join(__dirname, '..');
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-package-'));
   t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
@@ -223,9 +223,10 @@ test('published tarball contains a runnable CLI, maintained parser and native ex
     // A parent npm publish --dry-run exports npm_config_dry_run=true to lifecycle tests.
     // This smoke test must still create and install its isolated temporary artifact.
     args = [...args, '--dry-run=false', '--cache', path.join(temporary, 'npm-cache')];
+    const timeout = 120000; // One offline install has taken more than 30 s on a Windows runner.
     const result = process.env.npm_execpath
-      ? spawnSync(process.execPath, [process.env.npm_execpath, ...args], { cwd, encoding: 'utf8', timeout: 30000 })
-      : spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', timeout: 30000 });
+      ? spawnSync(process.execPath, [process.env.npm_execpath, ...args], { cwd, encoding: 'utf8', timeout })
+      : spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', timeout });
     assert.equal(result.status, 0, result.stderr || String(result.error));
     return result;
   }

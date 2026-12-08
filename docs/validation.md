@@ -7,6 +7,7 @@
 - One synthetic repository with an unmerged document, a missing object, a file larger than one batch, content for several batches, an accented file name, binary content and a docs submodule: the published 3.4.6 and 3.4.7 returned identical results, 24 findings, for the index and for staged content.
 - Upgrade from the published 3.4.6, with a verified spec, without an adapter and with each native adapter: `sdd update` changed only the version in the inventory, `sdd harness` changed nothing, no adapter warning appeared, and the spec stayed verified with the same next action.
 - Templates, context code and adapter generator are byte-identical to 3.4.6, so no model run was made.
+- The first CI run of 3.4.7 failed on Windows with Node.js 24: in the packaged-install test one offline `npm install` passed its 30 s limit. The test took 33 s there and 10 to 27 s in earlier Windows runs, and it does not execute the changed code. Its limits were raised to 120 s per npm command and 240 s overall; the package is unchanged.
 
 ### `sdd doctor` time
 
