@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.7 — 2026-12-08
+
+- `sdd doctor` and `sdd privacy` read indexed files in batches instead of starting one Git process per file. Before, the privacy step of `sdd doctor` could stay silent for several seconds on an ordinary project, which looked like a hang: 30 to 40 ms per workflow file (`agents/`, `docs/`, adapter folders) on Windows. What is reported does not change.
+- Upgrade note: from 3.4.6, `sdd update` changes only the version recorded in the installation inventory and `sdd harness` changes nothing. Packets, prompts and adapter text are the same, and approvals and verifications stay current.
+
 ## 3.4.6 — 2026-12-07
 
 - The validate prompt says what to record when the review finds an unmet criterion: only the partial scope, because a final pass would record that criterion as accepted. Before, a model could report a defect and still record a passing final verification, which closure then accepted. Only the validate packet grows, by 111 bytes.

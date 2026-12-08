@@ -1,5 +1,23 @@
 # Implementation validation
 
+## 3.4.7 — 2026-12-08
+
+- Windows, Node.js 24.12.0: 226 tests passed and package checks passed. The new test fails on the 3.4.6 scanner.
+- The 3.4.7 tarball packed and installed offline, and its `lib`, `bin` and `templates` matched the working tree. Besides `package.json` and `CHANGELOG.md`, its 71 files differ from the published 3.4.6 only in `lib/privacy.js`. `npm audit --omit=dev` reported no vulnerabilities.
+- One synthetic repository with an unmerged document, a missing object, a file larger than one batch, content for several batches, an accented file name, binary content and a docs submodule: the published 3.4.6 and 3.4.7 returned identical results, 24 findings, for the index and for staged content.
+- Upgrade from the published 3.4.6, with a verified spec, without an adapter and with each native adapter: `sdd update` changed only the version in the inventory, `sdd harness` changed nothing, no adapter warning appeared, and the spec stayed verified with the same next action.
+- Templates, context code and adapter generator are byte-identical to 3.4.6, so no model run was made.
+
+### `sdd doctor` time
+
+| Files read from the Git index | 3.4.6 | 3.4.7 |
+|---:|---:|---:|
+| 89 | 3.5 s | 0.3 s |
+| 339 | 12.5 s | 0.6 s |
+| 749 | 20.8 s | 1.2 s |
+
+- Synthetic projects on Windows, one run each; Git processes went from 92, 342 and 752 to 5.
+
 ## 3.4.6 — 2026-12-07
 
 - Windows, Node.js 24.12.0: 225 tests passed and package checks passed. One earlier run, made while several model processes were active, reported one failure that did not repeat in eight further runs; its name was not kept.

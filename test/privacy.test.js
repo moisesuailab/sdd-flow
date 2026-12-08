@@ -177,6 +177,27 @@ test('opt-in logs redact environment secrets split across process chunks while p
   for (const file of io.walk(root, spec.relative)) assert.equal(io.read(root, file).includes(value), false, file);
 });
 
+test('indexed privacy reads documents in batches instead of one Git process per file', t => {
+  const { root } = fixture(t);
+  git(root, ['init', '-q', '--template=']);
+  // Three documents overflow one batch and the last one is larger than a batch.
+  const lines = { 'docs/one.md': 280000, 'docs/two.md': 280000, 'docs/three.md': 280000, 'docs/huge.md': 800000, 'docs/short.md': 1 };
+  for (const [file, count] of Object.entries(lines)) io.write(root, file, 'filler line\n'.repeat(count) + 'password: syntheticBatchedCredential987\n');
+  git(root, ['add', '-A']);
+  const childProcess = require('node:child_process');
+  const real = childProcess.spawnSync;
+  const commands = [];
+  t.mock.method(childProcess, 'spawnSync', (command, args, options) => {
+    commands.push(args.slice(2).join(' '));
+    return real(command, args, options);
+  });
+  const { findings } = privacy.scan(root);
+  assert.deepEqual(Object.fromEntries(findings.map(item => [item.path, item.line])),
+    Object.fromEntries(Object.entries(lines).map(([file, count]) => [file, count + 1])));
+  assert.deepEqual(commands.filter(command => command.startsWith('cat-file blob')), ['cat-file blob :./docs/huge.md']);
+  assert.equal(commands.filter(command => command === 'cat-file --batch').length, 2);
+});
+
 test('privacy scan inspects staged bytes and reports locations without secret snippets', t => {
   const { root } = fixture(t);
   git(root, ['init', '-q']);
