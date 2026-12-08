@@ -46,10 +46,10 @@ Offline Gemma 4 12B QAT Q4_0, llama.cpp b11696 with a 32,768-token window, OpenC
 
 | The last record is a passing final verification | 3.4.5 | 3.4.6 |
 |---|---:|---:|
-| Defective code | 4/4 | 8/10 |
+| Defective code | 10/10 | 8/10 |
 | Correct code (expected) | not run | 5/5 |
 
-- No clear effect on this model: it records the pass while listing the defects, or without opening the code. Four 3.4.5 runs in which it never ran `sdd`, after the test denied other shell commands, are not counted.
+- No clear effect on this model: it records the pass while listing the defects, or without opening the code. Four 3.4.5 runs in which it never ran `sdd`, after the test denied other shell commands, are not counted; the last six 3.4.5 runs, which replaced them and the two missing ones, were made after the release commit with `which` and `ls` also allowed.
 - Not adopted, for lack of a gain that paid its cost: a longer "read first" paragraph, a conditional sentence in the `/sdd-validate` command, a `RULES.md` sentence to load the phase packet, and delegation wording, which in the command made Haiku record the pass before the reviewer returned.
 
 ## 3.4.5 — 2026-12-07
