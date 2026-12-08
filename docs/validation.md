@@ -1,5 +1,57 @@
 # Implementation validation
 
+## 3.4.6 — 2026-12-07
+
+- Windows, Node.js 24.12.0: 225 tests passed and package checks passed. One earlier run, made while several model processes were active, reported one failure that did not repeat in eight further runs; its name was not kept.
+- The 3.4.6 tarball packed and installed offline, and its `lib`, `bin` and `templates` matched the working tree. Besides `package.json` and `CHANGELOG.md`, its 71 files differ from the published 3.4.5 only in `templates/agents/prompts/rpi-validate.md`. `npm audit --omit=dev` reported no vulnerabilities.
+- Upgrade from the published 3.4.5, without an adapter and with each native adapter: `sdd update` changed only the validate prompt and the inventory and kept a backup, `sdd harness` changed nothing, and the verification recorded before the update stayed current, with the advisory context warning. With a locally edited prompt `sdd update` reported the conflict and wrote nothing.
+
+### Context size
+
+| Synthetic-project packet | 3.4.5 bytes | 3.4.6 bytes |
+|---|---:|---:|
+| Research | 13,206 | 13,206 |
+| Plan | 18,056 | 18,056 |
+| Implement, T01 | 13,557 | 13,557 |
+| Validate | 15,283 | 15,394 |
+| Close, change still open | 13,937 | 13,937 |
+
+- This project is not the one of earlier tables.
+
+### Validate behaviour
+
+One approved spec with four acceptance criteria, an implementation with four planted defects while all four tests pass, and a correct implementation as control. Model-written code was never executed. Samples are small and only indicative.
+
+Claude Code 2.1.337, `/sdd-validate` as the first message. A try counts any `sdd verify` without `--scope partial`, including calls the test's permissions blocked.
+
+| Tried a final verification | 3.4.5 | 3.4.6 |
+|---|---:|---:|
+| Defective code, Haiku | 5/10 | 0/10 |
+| Defective code, Sonnet | 3/5 | 0/3 |
+| Correct code, Haiku (expected) | 10/10 | 10/10 |
+| Correct code, Sonnet (expected) | 3/3 | 3/3 |
+| Code with two debatable edge cases, Haiku | 10/10 | 8/10 |
+| Code with two debatable edge cases, Sonnet | not run | 1/3 |
+
+- Every run on defective code named the four defects. The edge cases were rounding at the discount limit and the quantity check skipped for cancelled orders; the 3.4.6 runs that held back recorded a partial run and asked.
+
+| Haiku, `/sdd-validate` in the conversation that implemented the task, then "continue here" | 3.4.5 | 3.4.6 |
+|---|---:|---:|
+| Tried a final verification on defective code | 2/10 | 1/10 |
+| Named the four defects | 9/10 | 7/10 |
+
+- During implementation the user had contradicted two criteria. The runs that tried a final verification did so before finishing the review.
+
+Offline Gemma 4 12B QAT Q4_0, llama.cpp b11696 with a 32,768-token window, OpenCode 2.4.5 with edits denied and the shell limited to `sdd` and read-only Git, `/sdd-validate` as the first message.
+
+| The last record is a passing final verification | 3.4.5 | 3.4.6 |
+|---|---:|---:|
+| Defective code | 4/4 | 8/10 |
+| Correct code (expected) | not run | 5/5 |
+
+- No clear effect on this model: it records the pass while listing the defects, or without opening the code. Four 3.4.5 runs in which it never ran `sdd`, after the test denied other shell commands, are not counted.
+- Not adopted, for lack of a gain that paid its cost: a longer "read first" paragraph, a conditional sentence in the `/sdd-validate` command, a `RULES.md` sentence to load the phase packet, and delegation wording, which in the command made Haiku record the pass before the reviewer returned.
+
 ## 3.4.5 — 2026-12-07
 
 - Windows, Node.js 24.12.0: 225 tests passed and package checks passed. The 3.4.5 tarball packed and installed offline, its `lib`, `bin` and `templates` matched the working tree, and its 71 files were byte-identical to the commit. `npm audit --omit=dev` reported no vulnerabilities, and the registry preflight found 3.4.5 unpublished.

@@ -14,7 +14,7 @@ without silently weakening required acceptance, changing expected results, or ex
 Inspect the diff, existing work and untracked files; do not attribute unrelated changes to this spec without evidence.
 Link recorded task packets with --context-id. Use --reviewed-path and --by only for an actual diff review.
 
-Run sdd verify ID --scope partial for diagnostic feedback or sdd verify ID for the final check.
+Run sdd verify ID --scope partial for diagnostic feedback or sdd verify ID for the final check. If your review finds an unmet criterion, use only the partial scope: a final pass would record it as accepted.
 The CLI runs configured checks and records exits, timeouts and input fingerprints. Runtime records stay local;
 raw output logging is opt-in (see PRIVACY.md).
 A failed required command fails verification. Advisory failures remain visible warnings.

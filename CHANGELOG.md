@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.6 — 2026-12-07
+
+- The validate prompt says what to record when the review finds an unmet criterion: only the partial scope, because a final pass would record that criterion as accepted. Before, a model could report a defect and still record a passing final verification, which closure then accepted. Only the validate packet grows, by 111 bytes.
+- Upgrade note: from 3.4.5, `sdd update` changes `agents/prompts/rpi-validate.md`; a locally edited file is reported as a conflict and kept. Approvals and verifications stay current and adapters need no refresh. Specs with an instruction baseline may report advisory context drift.
+- This is an instruction, not a check: the CLI cannot know whether a review happened. It worked with Claude models in Claude Code and had no clear effect on the 12B local model tried. When the review leaves a real doubt, a model may now record a partial run and ask before the final one. Read the report before closing.
+
 ## 3.4.5 — 2026-12-07
 
 - `sdd init` and `sdd update` refuse an `agents/config.yaml` that is not an sdd-flow schema 2 config when the project has no installation inventory, and stop before writing anything. Before, the install kept the other file and every later command failed with "Unsupported config schema_version". Every sdd-flow config since 2.0.0 is schema 2 and a project with an inventory is not checked, so existing projects are unaffected. To use sdd-flow there, move the other file and run the command again.
