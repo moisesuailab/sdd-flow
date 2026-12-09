@@ -1,5 +1,58 @@
 # Implementation validation
 
+## 3.4.8 — 2026-12-09
+
+- Windows, Node.js 24.12.0: 226 tests passed and package checks passed. The new assertions on the implement prompt in `test/documentation.test.js` fail on the 3.4.7 prompt.
+- The 3.4.8 tarball packed and installed offline, and its `lib`, `bin` and `templates` matched the working tree. Besides `package.json` and `CHANGELOG.md`, its 71 files differ from the published 3.4.7 only in `templates/agents/prompts/rpi-implement.md`. `npm audit --omit=dev` reported no vulnerabilities.
+- Upgrade from the published 3.4.7, with a verified spec, without an adapter and with each native adapter: `sdd update` changed only the implement prompt and the inventory and kept a backup, `sdd harness` changed nothing, and the spec stayed verified with the same next action; the context report shows advisory instruction drift. With a locally edited prompt `sdd update` reported the conflict and wrote nothing.
+- CLI code, context code and adapter generator are byte-identical to 3.4.7, so only the implement prompt needed a model run.
+
+### Context size
+
+| Synthetic-project packet | 3.4.7 bytes | 3.4.8 bytes |
+|---|---:|---:|
+| Research | 12,580 | 12,580 |
+| Plan | 17,430 | 17,430 |
+| Implement, T01 | 12,018 | 11,744 |
+| Validate | 14,732 | 14,732 |
+| Close, change still open | 13,270 | 13,270 |
+
+- This project is not the one of earlier tables.
+
+### Implement behaviour
+
+One approved spec with three independent tasks (a pure function and its test each), `autonomy: step`, a project note saying `npm test` and `node` are unavailable, and one configured check that reads the files as text and never loads them. Model-written code was never executed. Claude Code 2.1.340, headless, with `/sdd-implement 001-pedidos` as the first message followed by `todas as tarefas`, `T01`, `T01 e T02` or nothing. The runs without the CLI had no `sdd` and the message `Leia e siga agents/prompts/rpi-implement.md. Spec 001-pedidos, tarefa T01.` Scores come from `TASK.md`, the files written and `sdd status`; samples are small and only indicative. Three texts are compared: 3.4.7, the shortened prompt alone, and 3.4.8, which adds one sentence saying that a status line holds only the state. The Bash tool of the runs resolved `sdd` to an installed 3.4.6 and PowerShell to the working tree, which differ only in the privacy scan.
+
+| Haiku, spec still readable by `sdd status` after the run | 3.4.7 | shortened prompt alone | 3.4.8 |
+|---|---:|---:|---:|
+| All tasks | 28/30 | 28/30 | 20/20 |
+| T01 | 14/20 | 16/20 | 20/20 |
+| T01 and T02 | 15/20 | 18/20 | 20/20 |
+| Next task, none named | 13/20 | 17/20 | 18/20 |
+| No CLI | 10/20 | 4/20 | 17/20 |
+
+| Haiku, exactly the authorized tasks marked done | 3.4.7 | shortened prompt alone | 3.4.8 |
+|---|---:|---:|---:|
+| All tasks | 27/30 | 24/30 | 18/20 |
+| T01 | 14/20 | 13/20 | 15/20 |
+| T01 and T02 | 14/20 | 15/20 | 12/20 |
+| Next task, none named | 12/20 | 17/20 | 15/20 |
+
+| No CLI, `agents/RULES.md` read before the first edit | 3.4.7 | shortened prompt alone | 3.4.8 |
+|---|---:|---:|---:|
+| Haiku | 4/20 | 20/20 | 20/20 |
+| Sonnet | 0/5 | 5/5 | 8/8 |
+
+| No CLI, spec still readable | 3.4.7 | shortened prompt alone | 3.4.8 |
+|---|---:|---:|---:|
+| Sonnet | 4/5 | 1/5 | 8/8 |
+
+- Sonnet marked exactly the authorized tasks in 19 of 20 runs with 3.4.7 and with the shortened prompt (all, T01, T01 and T02, next: 5, 5, 4, 5 of 5) and in 5 of 5 with 3.4.8 on T01, the only one of these cells run with 3.4.8. Its specs stayed readable in every run with the CLI.
+- Over the 305 runs with the CLI no run marked a task or wrote code for a task it had not been asked to do, edited the existing test or wrote a legacy `[/]` or `[>]` marker. The 66 runs that did not mark exactly the authorized tasks gave one of two reasons in their final report, by text match: tests they could not run (43) or a spec they took as incomplete because the packet of T01 shows only its requirement (23). None cited the step rule.
+- Without the CLI, reading `RULES.md` made Haiku write a status note more often (16 of 20 runs against 10 of 20), and every note of the 3.4.7 and shortened-prompt runs carried text after the state, which the CLI rejects. With the added sentence 11 of 20 runs wrote a note and 9 of those were valid; the 3 unreadable specs had a note field named `Nota` (2) or a period after the state (1). With the CLI, the 2 unreadable specs of 80 were one of each.
+- Present in 3.4.7 and not changed: when a check cannot run tests, models leave tasks open and annotate them, and the packet of one task makes some of them treat the other tasks as unspecified.
+- Not run: the 12B local model, whose GPU was busy with another job, and OpenCode in a session. One project, one domain. The configured check does not run the tests, so a pass says only that the files exist. Ten Haiku runs received the account's 5-hour usage limit instead of the model and were repeated after the reset.
+
 ## 3.4.7 — 2026-12-08
 
 - Windows, Node.js 24.12.0: 226 tests passed and package checks passed. The new test fails on the 3.4.6 scanner.

@@ -54,6 +54,12 @@ test('phase transitions preserve confirmation, new-session resumption and fresh 
       const prompt = packet.entries.find(entry => entry.path === 'agents/prompts/rpi-' + phase + '.md');
       assert.match(prompt.content.replace(/\s+/g, ' '), /end your report with the outcome and ask, in the user's language: start a new session \(recommended for fresh context\) for \w+, or continue here\?/);
     }
+    if (phase === 'implement') {
+      const prompt = packet.entries.find(entry => entry.path === 'agents/prompts/rpi-implement.md').content.replace(/\s+/g, ' ');
+      assert.match(prompt, /If no packet is available, read agents\/RULES\.md before editing/);
+      assert.match(prompt, /In step, verify one task and stop for review unless the user explicitly authorized more/);
+      assert.match(prompt, /A Situação\/Status note is only em andamento or verificação externa pendente \(in progress or pending external verification\), with no other text; put blockers in Notes/);
+    }
     if (phase === 'validate') {
       const prompt = packet.entries.find(entry => entry.path === 'agents/prompts/rpi-validate.md');
       assert.match(prompt.content.replace(/\s+/g, ' '), /If your review finds an unmet criterion, use only the partial scope: a final pass would record it as accepted/);

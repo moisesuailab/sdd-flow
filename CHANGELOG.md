@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.8 — 2026-12-09
+
+- The implement prompt no longer repeats what `agents/RULES.md` already carries in every packet: the evidence needed before marking a task done, not changing an expectation to fit a failing implementation, removing a status note on completion, and running all or named tasks without stopping between them. It points to `agents/RULES.md` for task state and autonomy, and tells a model without a packet to read that file before editing, which is how a harness without the CLI reaches the prompt. The implement packet goes from 12,018 to 11,744 bytes in the test project; the other packets do not change.
+- The prompt now describes the `Situação`/`Status` line of a task as only the state, with blockers going to the task notes. Before, models sometimes wrote text after the state, and the CLI rejects such a line, so `sdd status` reported the whole spec as invalid until the line was edited by hand.
+- Upgrade note: from 3.4.7, `sdd update` changes `agents/prompts/rpi-implement.md`; a locally edited file is reported as a conflict and kept. Approvals and verifications stay current and adapters need no refresh. Specs with an instruction baseline may report advisory context drift.
+- These are instructions, not checks, and they were measured only in Claude Code. Without the CLI, runs read `agents/RULES.md` before editing in 28 of 28, against 4 of 25. With the CLI, Haiku left a spec that `sdd status` could read in 78 of 80 runs, against 70 of 90, and marked exactly the authorized tasks as often as before (60 of 80, against 67 of 90); no run did more than it was asked. The 12B local model was not run for this release, and a model that has no CLI to report the error can still write a bad status line.
+
 ## 3.4.7 — 2026-12-08
 
 - `sdd doctor` and `sdd privacy` read indexed files in batches instead of starting one Git process per file. Before, the privacy step of `sdd doctor` could stay silent for several seconds on an ordinary project, which looked like a hang: 30 to 40 ms per workflow file (`agents/`, `docs/`, adapter folders) on Windows. What is reported does not change.
