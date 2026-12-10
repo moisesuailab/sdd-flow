@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.9 — 2026-12-10
+
+- A task's note field can be written in the singular, `Nota` or `Note`, and the `Situação`/`Status` line tolerates one final period and surrounding spaces. Before, either made the CLI reject the whole spec, and `sdd status` reported it invalid until the line was edited by hand: they were the cause of every one of the 8 unreadable specs in 120 Haiku runs with 3.4.8 (6 a `Nota` field, 2 a final period). The 3 unreadable specs of the latest run without the CLI, all with `Nota`, now read. When the CLI rewrites a file (`sdd revise`, a migration) it writes `Notas:`/`Notes:` and the state without the period; notes are outside the scope and verification fingerprints, so approvals and verifications stay current.
+- The error for any other text in the status line now names the task, quotes the first 60 characters of that text, lists the two accepted states and says that blockers go to the task notes. It is still an error: text after the state, or a state on a `[x]` or `[-]` task, is not accepted.
+- Templates, context packets and adapters are byte-identical to 3.4.8, so no project file needs a refresh. The change is in the parser and is covered by tests; the clearer error was not tried on a model.
+
 ## 3.4.8 — 2026-12-09
 
 - The implement prompt no longer repeats what `agents/RULES.md` already carries in every packet: the evidence needed before marking a task done, not changing an expectation to fit a failing implementation, removing a status note on completion, and running all or named tasks without stopping between them. It points to `agents/RULES.md` for task state and autonomy, and tells a model without a packet to read that file before editing, which is how a harness without the CLI reaches the prompt. The implement packet goes from 12,018 to 11,744 bytes in the test project; the other packets do not change.

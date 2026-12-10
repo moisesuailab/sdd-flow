@@ -1,5 +1,28 @@
 # Implementation validation
 
+## 3.4.9 — 2026-12-10
+
+- Windows, Node.js 24.12.0: 229 tests passed and package checks passed. The three new tests in `test/tolerance.test.js` fail on the 3.4.8 parser.
+- The 3.4.9 tarball has the same 71 files as the published 3.4.8 and differs from it only in `package.json`, `CHANGELOG.md`, `docs/formats.md` and `lib/readable.js`. `npm audit --omit=dev` reported no vulnerabilities.
+- Upgrade from the published 3.4.8 on a project with an approved spec: `sdd update` changed only the version stamp in `agents/.sdd/installed.json`, `sdd harness` for both native adapters changed nothing, and the status, the approval and the next action stayed the same. The five phase packets and the implement packet of one task are byte-identical between 3.4.8 and 3.4.9. A spec with `Situação: em andamento.` and `Nota:` is `invalid` for 3.4.8 and reads under 3.4.9, with the approval still `current`.
+- Of the 40 specs of the run below, the 3 that 3.4.8 left unreadable, all with a `Nota:` field, read under 3.4.9. The 13 that 3.4.7 left unreadable carry free text after the state and still do not. The clearer error text was not tried on a model.
+- Not run, for 3.4.8 and for 3.4.9: the 12B local model and OpenCode in a session.
+
+### Task marking without the CLI, 3.4.7 against 3.4.8
+
+Forty Haiku runs, 20 per text, interleaved, in Claude Code 2.1.340 headless. The message was `Leia e siga agents/prompts/rpi-implement.md. Spec 001-pedidos, tarefa T01.`, there was no `sdd`, and `agents/PROJECT.md` said that `npm test`, `node` and `sdd` were unavailable and that each task is verified by reading. The fixture of the 3.4.8 section gave no way to verify without the CLI, so its no-CLI numbers could not show whether a model marks a task. Scores come from `TASK.md`, the files written, the sequence of tool calls and `sdd status` of 3.4.8; nothing the model wrote was executed.
+
+| Haiku, no CLI | 3.4.7 | 3.4.8 |
+|---|---:|---:|
+| T01 marked done | 2/20 | 3/20 |
+| Spec readable by `sdd status` | 7/20 | 17/20 |
+| `agents/RULES.md` read before the first edit | 0/20 | 13/20 |
+
+- No run marked or built a task other than T01, edited the existing test or wrote a legacy `[/]` or `[>]` marker.
+- All 40 runs tried `sdd` and 37 tried `npm` or `node`; the permission layer of the headless mode denied every one, so most runs left T01 open and said why.
+- The 5 runs that marked T01 were the only 5 that had seen the verification note of the project (5 of 5, against 0 of 35); one of them read `agents/PROJECT.md` with the Read tool. None wrote an `Evidência:` line, with either text.
+- One project, one model, and an environment that denies every command: where the tests can run, marking is likely more frequent, which this run does not measure.
+
 ## 3.4.8 — 2026-12-09
 
 - Windows, Node.js 24.12.0: 226 tests passed and package checks passed. The new assertions on the implement prompt in `test/documentation.test.js` fail on the 3.4.7 prompt.

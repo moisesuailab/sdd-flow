@@ -166,6 +166,7 @@ language: en
 Only [ ] and [x] are standard Markdown checkboxes; [-] is a portable text convention.
 Unqualified [ ] means pending. Qualify only open tasks with Status: in progress or Status: pending external verification
 (Portuguese: Situação: em andamento / Situação: verificação externa pendente). Logical tokens in_progress/deferred are also accepted.
+One final period after the state is tolerated; any other text is rejected, so blockers go in Notes.
 Remove that note when marking [x] or [-]; conflicting combinations are rejected. State remains in the single TASK.md entry,
 without a duplicate PROGRESS table or editable JSON/YAML view. Legacy [/] and [>] remain readable; rendering uses the new form.
 Portuguese fields: Cobre, Depende de, Verificação, Notas, Evidência, Tipo, Cancelado por,
@@ -173,6 +174,7 @@ Motivo do cancelamento, Adiado por and Motivo do adiamento. English equivalents:
 Verify, Notes, Evidence, Kind, Cancelled by, Cancellation reason, Deferred by and Deferral reason.
 Notas/Notes is optional short observational text for a current blocker or next action. It is not a requirement,
 completion signal or verification evidence. Do not duplicate task state or create a parallel checkpoint diary.
+The singular Nota/Note is read as the same field and written back as Notas/Notes.
 
 Cancellation needs actor/reason. Deferred tasks need Kind: verification (Tipo: verification), actor/reason
 and external acceptance IDs only. Unfinished implementation, documents or recommendations stay pending;
