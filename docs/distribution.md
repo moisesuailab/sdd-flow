@@ -42,6 +42,22 @@ while keeping `/sdd-flow`, and removes `sdd-plan`. OpenCode controls skills with
 Rerun `sdd harness <name>`, previewing with `--dry-run`. The files live outside `agents/`, so a refresh can make
 a saved verification outdated, and `sdd status ID` then asks for `sdd verify ID`.
 
+## Optional: ask before changing project settings
+
+An agent can edit `agents/config.yaml` like any file, and the CLI cannot tell who asked. A change to `approval`, `autonomy`,
+`checks`, `verification` or `quality`, or to the skills, capabilities, decisions, context and sources of a change, makes the
+scope approval stale. `context` and `privacy` are not part of it, so the budget and the private paths change without a trace
+in the approval. To make the tool ask first, use its own permission rules. In Claude Code, in `.claude/settings.json`:
+
+~~~json
+{ "permissions": { "ask": ["Edit(/agents/config.yaml)"] } }
+~~~
+
+`Edit` rules cover every built-in file-editing tool, and a run that cannot answer the question is refused. Shell commands
+that open the file themselves are not covered; the tool's sandbox is the control for that. OpenCode has permission rules on
+its `edit` action, and their syntax differs between its major versions: use the permissions page of your version. This
+recipe was tried in Claude Code only.
+
 ## Export a directory
 
 ~~~sh

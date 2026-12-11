@@ -91,6 +91,21 @@ test('warn mode (default) keeps the full oversized packet with a warning; strict
   assert.throws(() => project.config(root), /budget_mode/);
 });
 
+test('an oversized packet tells the agent to continue and leaves the budget to the user', t => {
+  const { root, spec } = fixture(t);
+  io.write(root, 'domain.md', 'x'.repeat(12000));
+  spec.change.context = ['domain.md'];
+  project.writeChange(root, spec);
+  const warning = context(root, spec.id, { maxBytes: 1024 }).warnings.find(text => text.includes('advisory budget'));
+  assert.match(warning, /continue with it.*the budget is the user's setting/);
+  assert.match(warning, /Prefer --task/);
+  const inspected = context(root, spec.id, { maxBytes: 1024, inspect: true });
+  assert.match(inspected.note, /Advisory.*continue with it.*the user's setting/);
+  assert.ok(inspected.suggestions.some(text => /user's decision: ask before/.test(text)));
+  assert.equal(context(root, spec.id, { maxBytes: 60000, inspect: true }).note, undefined);
+  assert.throws(() => context(root, spec.id, { maxBytes: 1024, budgetMode: 'strict' }), /user's decision, so ask first/);
+});
+
 test('referenced files above 2 MiB load whole or by section; internal reads keep the limit', t => {
   const { root, spec } = fixture(t);
   io.write(root, 'big.md', '# Big\n\n## Wanted\nWANTED_TEXT\n\n## Rest\n' + 'y'.repeat(3 * 1024 * 1024));
@@ -172,6 +187,7 @@ test('task references keep shared constraints and leave other tasks’ documents
   assert.match(context(root, spec.id, { phase: 'plan', task: 'T01' }).content, /ORIGINAL_REQUIREMENT/);
   const second = context(root, spec.id, { task: 'T02' });
   assert.equal(second.fits_budget, false);
+  assert.doesNotMatch(second.warnings.join(' '), /Prefer --task/);
   assert.match(second.content, /SECOND_TASK_SKILL/);
   assert.doesNotMatch(second.content, /FIRST_TASK_CONTRACT/);
   const inspection = context(root, spec.id, { task: 'T01', inspect: true });
