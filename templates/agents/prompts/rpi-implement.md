@@ -27,6 +27,6 @@ or evidence. Link local receipts instead of logs. Preserve legacy STATE; read it
 
 In step, verify one task and stop for review unless the user explicitly authorized more. Plan approval alone does not override step.
 Ask when behavior, scope or permissions materially change.
-Use partial verification for early feedback. Consolidate lasting capability contracts before final verification.
+Check a task with sdd verify ID --scope partial: criteria covered by an open task read not_run, and marking the task does not call for another run. Plain sdd verify is the final check once every task is [x]; after it, change no task status or evidence (Notes are free). Consolidate lasting capability contracts before final verification.
 If only external verification lacks access, finish available implementation/local checks and prepare sdd handoff ID.
 Keep external verification deferred explicitly; do not ask the user to perform risky production actions just to close the spec.

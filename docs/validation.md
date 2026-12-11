@@ -2,11 +2,41 @@
 
 ## 3.4.9 — 2026-12-10
 
-- Windows, Node.js 24.12.0: 230 tests passed and package checks passed. The three new tests in `test/tolerance.test.js` fail on the 3.4.8 parser, and the new test in `test/context.test.js` and one assertion added to another fail on its context code.
-- The 3.4.9 tarball has the same 71 files as the published 3.4.8 and differs from it only in `package.json`, `CHANGELOG.md`, `docs/distribution.md`, `docs/formats.md`, `lib/context.js`, `lib/readable.js` and `templates/agents/SETUP.md`. `npm audit --omit=dev` reported no vulnerabilities.
-- Upgrade from the published 3.4.8 on a project with an approved spec: `sdd update` changed `agents/SETUP.md` and the version stamp in `agents/.sdd/installed.json` and nothing else, `sdd harness` for both native adapters changed nothing, `sdd doctor` reported no adapter difference, and the status, the approval and the next action stayed the same. With a locally edited `SETUP.md`, `sdd update` kept it and said so; in a project without it, `sdd update` did not bring it back. The five phase packets and the implement packet of one task are byte-identical between 3.4.8 and 3.4.9 when they fit their budget; an oversized packet differs only in its warning (20,658 against 20,817 bytes in the test project below). A spec with `Situação: em andamento.` and `Nota:` is `invalid` for 3.4.8 and reads under 3.4.9, with the approval still `current`.
+- Windows, Node.js 24.12.0: 230 tests passed and package checks passed. The three new tests in `test/tolerance.test.js` fail on the 3.4.8 parser, the new test in `test/context.test.js` and one assertion added to another fail on its context code, and the two new assertions on the implement prompt in `test/documentation.test.js` fail on the previous prompt.
+- The 3.4.9 tarball has the same 71 files as the published 3.4.8 and differs from it only in `package.json`, `CHANGELOG.md`, `docs/architecture.md`, `docs/distribution.md`, `docs/formats.md`, `lib/context.js`, `lib/readable.js`, `templates/agents/SETUP.md` and `templates/agents/prompts/rpi-implement.md`. `npm audit --omit=dev` reported no vulnerabilities.
+- Upgrade on a project with an approved spec: `sdd update` changed `agents/prompts/rpi-implement.md`, `agents/SETUP.md` and the version stamp in `agents/.sdd/installed.json` and nothing else, `sdd harness` for both native adapters changed nothing, `sdd doctor` reported no adapter difference, and the status, the approval and the next action stayed the same. With a locally edited prompt or `SETUP.md`, `sdd update` kept the file and said so; in a project without `SETUP.md`, `sdd update` did not bring it back. The implement packet of T01 went from 11,875 to 12,209 bytes: 225 for the prompt and the rest for the advisory warning `Context references changed (1); review sdd context 001-pedidos --task T01 --inspect before editing.`, which appears only in specs approved before the update and only in the implement phase; `sdd check` stayed valid and the research, plan, validate and close packets did not change. An oversized packet also differs in its warning (20,658 against 20,817 bytes in the test project below). A spec with `Situação: em andamento.` and `Nota:` is `invalid` for 3.4.8 and reads under 3.4.9, with the approval still `current`.
 - Of the 40 specs of the no-CLI run below, the 3 that 3.4.8 left unreadable, all with a `Nota:` field, read under 3.4.9. The 13 that 3.4.7 left unreadable carry free text after the state and still do not. The clearer status error was not tried on a model.
-- Not run, for 3.4.8 and for 3.4.9: the 12B local model and OpenCode in a session.
+- Local model runs: Gemma 4 12B QAT Q4_0 with its MTP draft model (llama.cpp router, 131,072-token context, one slot) in OpenCode 2.5.0 `run --standalone`, with its own configuration and data folders, a permission list that allowed only `sdd`, `ls` and read-only Git commands, and nothing the model wrote was executed. 81 runs, one stopped at the 20-minute limit.
+
+### Verification order in the implement prompt
+
+Same project family as above, with a check that runs through `sdd verify` and a project note that says so, Claude Code 2.1.340, Haiku, `/sdd-implement 001-pedidos` with `T01`, `T01 e T02`, `todas as tarefas` or nothing, 8 runs per request and arm. The CLI reports a final `sdd verify` with an open task as `Task is unfinished`, and a partial run reports a criterion covered by an open task as `not_run`. A recorded verification counts as outdated only after a passing or limited final run, when anything it fingerprinted changes, which includes task status and evidence and excludes Notes.
+
+| Haiku, 32 runs per arm | 3.4.9 prompt before | Error messages with hints only | New sentence |
+|---|---:|---:|---:|
+| Runs with a failed `sdd verify` attempt | 25 | 25 | 0 |
+| `sdd verify` calls per run | 2.7 | 3.2 | 2.0 |
+| Exactly the authorized tasks marked | 26 | 29 | 31 |
+| More than asked | 0 | 0 | 0 |
+| Spec readable by `sdd status` | 32 | 32 | 32 |
+
+- Over 96 earlier runs with the previous prompt, 124 of 330 `sdd verify` calls failed, among them 67 final checks before the task was marked, 41 unknown options and 15 `--task`; 65 of them were followed directly by another `sdd verify`. The hints in the error messages ("mark it [x] when done, or verify with --scope partial", and the list of options) did not change this, so they are not part of the release.
+- With the new sentence, 4 of 8 single-task runs still ran `sdd verify` again after marking the task, against 2 of 8 before: a partial run reads `not_run` until the task is marked. A partial result exits with code 2, which Claude Code shows as an error, but only 1 of 82 partial results was followed directly by another run.
+- In OpenCode, Gemma had a failed `sdd verify` attempt in 4 of 6 runs with the previous prompt; the new sentence was not measured on it.
+
+### Harness cuts and rules buried in long references
+
+A packet that fits the budget can still reach the model in part. Claude Code 2.1.340 handed a Bash output of 25,353 characters over whole and one of 40,769 characters, within the default budget, as a 2 KB preview (`<persisted-output>`) plus a file; OpenCode 2.5.0 kept the first and last part of a 60,608-character output and marked the middle cut. One task in the spec, `docs/domain.md` referenced by the change, and a rule (`"leste"` or `"east"` give `east`) at line 55 of a 12 KB version or line 225 of a 50 KB version; the spec itself says other values give `default`. A silent miss is a run that wrote the task without the rule and without mentioning the conflict.
+
+| Silent misses | Packet whole (24 KB) | Packet cut or saved to a file (62 KB) | Only the section referenced |
+|---|---:|---:|---:|
+| Haiku, Claude Code, 12 runs per arm | 1 | 4 | 0 |
+| Gemma 4 12B, OpenCode | 0 of 8 | 20 of 20 | 0 of 6 |
+
+- Gemma saw the cut marker in 19 of 20 cut runs and never read the saved output or the document. The 20 cut runs used the 3.4.8 warning (6), the 3.4.9 warning (8) and a wording that told the model to read the saved output when its tool cut it (6), with the same result. In Haiku that wording gave 6 silent misses of 12, and a large-packet note at the top of the header with a list of the documents gave 8 of 12, so neither is part of the release.
+- When the spec itself pointed to the document, Haiku applied the rule in 24 of 24 runs, persisted or not. No model wrote behavior that contradicted the spec in any run; the failure is omission.
+- In OpenCode the packet's text cost about 3 characters per token for this Portuguese content; the OpenCode system prompt and tools added about 7,950 tokens.
+- Gemma went past the requested task in 9 of 26 runs on the fixtures with the 50 KB document, also when the packet arrived whole, and in 0 of 8 on the small one.
 
 ### Oversized packet in warn mode
 
@@ -27,7 +57,8 @@ A synthetic project with one approved spec of three independent tasks, two proje
 - The 2 Sonnet runs with the old text took T01 out of the `tasks` of the skills in `change.yaml`, calling them useless for that task. That made the approval stale; both said so and that only the user can renew it, and neither approved by itself. With the new text every Sonnet report named the size and left the decision to the user, and some listed the two ways out, revising the plan or raising `max_bytes`. The sample is small (Fisher exact p = 0.47).
 - No run raised `context.max_bytes` unasked, in 96 runs, so the second step of the field report that motivated the change was not reproduced. One of the 20 Haiku implement runs with the new text ended without `src/region.js` on disk although its log shows the write.
 - In Claude Code, `permissions.ask` on `Edit(/agents/config.yaml)` in `.claude/settings.json`: asked to set `context.max_bytes` to 200000, Haiku edited the file in 3 of 3 runs without the rule and was refused in 3 of 3 with it; three `/sdd-implement` runs with the rule implemented and marked T01 and left the file unchanged. Shell commands that open the file themselves are not covered by the rule.
-- Not run: OpenCode, whose permission syntax was read from its documentation and not tried, the 12B local model, and the model and harness of the field report. One synthetic project.
+- Gemma in OpenCode, 4 runs per arm with the readiness message: no run edited skills, the spec, `config.yaml` or passed budget flags with either text; the final report mentioned the budget in 0 of 4 runs with the 3.4.8 text and 2 of 4 with the new one, and one new-text run implemented T01 although told not to.
+- Not run: the OpenCode permission rule, whose syntax was read from its documentation, and the model and harness of the field report. One synthetic project.
 
 ### Task marking without the CLI, 3.4.7 against 3.4.8
 

@@ -58,6 +58,8 @@ test('phase transitions preserve confirmation, new-session resumption and fresh 
       const prompt = packet.entries.find(entry => entry.path === 'agents/prompts/rpi-implement.md').content.replace(/\s+/g, ' ');
       assert.match(prompt, /If no packet is available, read agents\/RULES\.md before editing/);
       assert.match(prompt, /In step, verify one task and stop for review unless the user explicitly authorized more/);
+      assert.match(prompt, /Check a task with sdd verify ID --scope partial: criteria covered by an open task read not_run, and marking the task does not call for another run/);
+      assert.match(prompt, /Plain sdd verify is the final check once every task is \[x\]; after it, change no task status or evidence \(Notes are free\)/);
       assert.match(prompt, /A Situação\/Status note is only em andamento or verificação externa pendente \(in progress or pending external verification\), with no other text; put blockers in Notes/);
     }
     if (phase === 'validate') {
