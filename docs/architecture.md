@@ -43,11 +43,10 @@ model tokens. The default budget is a project setting, not a universal optimum.
 `context.budget_mode` (default `warn`, override with `--budget-mode`) controls overflow: `warn` returns the full
 untruncated packet with a warning and `fits_budget: false`; `strict` raises CONTEXT_BUDGET_EXCEEDED, a recoverable
 selection checkpoint. Full packets depend on available memory and the harness's capacity.
-A packet that fits the budget can still reach the model in part. Claude Code 2.1 hands over only a 2 KB preview of a Bash
-output above about 30,000 characters and saves the rest to a file; OpenCode 2.5 keeps the start and the end of an output
-above 50,000 characters and marks the cut in the middle. What sits in the hidden part is lost unless the model reads the
-saved file, and a weaker model often does not. Reference only what the task needs, select sections (`{path, section}`)
-and tasks, and keep the budget below the cut of the tool in use.
+A packet that fits the budget can still reach the model in part. Some tools hand the model only a short preview of a long
+command output, others keep its start and end and cut the middle, and both save the rest to a file. What sits in the hidden
+part is lost unless the model reads the saved file, and a weaker model often does not. Reference only what the task needs,
+select sections (`{path, section}`) and tasks, and keep the budget below the cut of the tool in use.
 Use --inspect for sizes, selection reasons, and reference drift without emitting bodies. Referenced files may reach 64 MiB;
 config, manifests and other internal files keep the 2 MiB limit.
 The framework cannot intercept arbitrary chat input; intake guidance handles broad requests at the agent level.
